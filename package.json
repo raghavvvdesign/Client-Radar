@@ -1,0 +1,13 @@
+{
+  "name": "client-radar",
+  "version": "1.0.0",
+  "description": "Find clients, write pitches in your voice, and run email outreach on autopilot.",
+  "dependencies": {
+    "postgres": "^3.4.11"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  }
+}

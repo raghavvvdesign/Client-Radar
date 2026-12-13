@@ -1,0 +1,23 @@
+name: Autopilot
+
+# Wakes the app up every hour so it can find leads, write pitches,
+# send due emails and check replies while you sleep.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Add APP_URL and CRON_SECRET in repo Settings > Secrets and variables > Actions"; exit 0
+          fi
+          curl -sS --max-time 70 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron" | head -c 2000
