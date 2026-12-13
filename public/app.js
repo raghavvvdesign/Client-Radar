@@ -1090,8 +1090,8 @@ async function viewSettings() {
           <div class="label">Discovery</div>
           <label class="toggle mt"><input type="checkbox" name="autoDaily" ${disc.autoDaily ? 'checked' : ''} /><span class="sw"></span><span>Rerun saved searches once a day</span></label>
           <label class="field mt"><span>Gemini model</span><input type="text" name="aiModel" list="models" value="${esc(disc.aiModel)}" />
-            <datalist id="models"><option>gemini-2.5-flash</option><option>gemini-2.5-flash-lite</option><option>gemini-2.5-pro</option></datalist>
-            <span class="hint">Flash is the sweet spot. If you hit free limits, try flash-lite.</span></label>
+            <datalist id="models"><option>gemini-3.5-flash-lite</option><option>gemini-3.5-flash</option></datalist>
+            <span class="hint">If Google retires a model, the app switches to the one Google recommends on its own.</span></label>
           <button class="btn mt">Save</button>
         </form>
 
@@ -1161,7 +1161,7 @@ async function viewSettings() {
   };
   $('#discForm').onsubmit = async (e) => {
     e.preventDefault();
-    await api('settings', { method: 'POST', body: { discovery: { autoDaily: e.target.autoDaily.checked, aiModel: e.target.aiModel.value.trim() || 'gemini-2.5-flash' } } });
+    await api('settings', { method: 'POST', body: { discovery: { autoDaily: e.target.autoDaily.checked, aiModel: e.target.aiModel.value.trim() || 'gemini-3.5-flash-lite' } } });
     toast('Saved ✓', 'ok');
   };
   // blocklist
