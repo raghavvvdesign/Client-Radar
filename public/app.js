@@ -196,7 +196,7 @@ async function viewToday() {
             <div class="li click" data-lead="${l.id}">
               ${scoreBadge(l.score)}
               <div class="grow"><div class="t">${esc(l.name)}</div><div class="s">${esc([l.category, l.city].filter(Boolean).join(' · '))}</div>
-              <div class="s serif" style="font-size:15px;color:#333">${esc(l.score_reason || '')}</div></div>
+              <div style="font-size:14px;line-height:1.4;color:#444;margin-top:3px">${esc(l.score_reason || '')}</div></div>
               ${contactIcons(l)}
             </div>`).join('') : `<div class="empty"><div class="big">Nothing yet</div><p class="muted">Run a search and the best fits land here.</p><a class="btn" href="#find">Find clients</a></div>`}
           </div>
@@ -673,7 +673,7 @@ function renderLead({ lead: l, outbox, activity }) {
       <button class="btn xs light x" data-close>✕</button>
       <div class="label">${esc({ maps: 'Google Maps', osm: 'OpenStreetMap', web: 'AI web search', signal: 'Hiring post', csv: 'CSV import', manual: 'Added by you', instagram: 'Instagram' }[l.source] || l.source)} · found ${ago(l.created_at)}</div>
       <h2>${esc(l.name)}</h2>
-      <div class="row" style="margin-bottom:12px">${scoreBadge(l.score, l.processed)}<div class="serif" style="font-size:19px;line-height:1.2;color:#ddd;flex:1;min-width:0">${esc(l.score_reason || 'Not scored yet')}</div></div>
+      <div class="row" style="margin-bottom:12px">${scoreBadge(l.score, l.processed)}<div style="font-size:15px;line-height:1.4;color:#ddd;flex:1;min-width:0">${esc(l.score_reason || 'Not scored yet')}</div></div>
       <div class="links">
         ${l.website ? `<a href="${esc(l.website)}" target="_blank" rel="noopener">${esc(l.domain || l.website)}</a>` : ''}
         ${l.maps_url ? `<a href="${esc(l.maps_url)}" target="_blank" rel="noopener">${l.source === 'signal' ? 'Original post' : l.source === 'osm' ? 'On the map' : 'Google Maps'}</a>` : ''}
