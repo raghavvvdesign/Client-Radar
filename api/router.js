@@ -148,7 +148,11 @@ export default async function handler(req, res) {
       const b = await readBody(req);
       let s = { source: b.source, params: b.params || {}, name: defaultName(b.source, b.params || {}) };
       if (b.save) {
-        [s] = await sql()`insert into searches (name, source, params, auto) values (${s.name}, ${s.source}, ${sql().json(s.params)}, true) returning *`;
+        // Reuse an identical saved search instead of stacking duplicates.
+        const [same] = await sql()`select * from searches where source = ${s.source} and params = ${sql().json(s.params)}::jsonb limit 1`;
+        [s] = same
+          ? await sql()`update searches set auto = true where id = ${same.id} returning *`
+          : await sql()`insert into searches (name, source, params, auto) values (${s.name}, ${s.source}, ${sql().json(s.params)}, true) returning *`;
       }
       return send(res, 200, await runSearch(s));
     }

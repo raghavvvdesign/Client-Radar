@@ -404,7 +404,13 @@ async function runLive({ source, params, save, searchId, label }) {
     total = r.added;
     stepIdx = 1;
     paint(`Found ${r.found}, ${r.added} new${r.found - r.added ? ` (${r.found - r.added} already in your radar)` : ''}.`);
-    if (!r.added) { stepIdx = 3; paint(`Found ${r.found}, nothing new this time. Try another city or niche.`); return; }
+    if (!r.added) {
+      stepIdx = 3;
+      paint(r.found
+        ? `Found ${r.found}, and all of them are already in your radar from an earlier search. <a href="#leads" style="color:var(--pink)">See them in Leads →</a> or try another city or business type.`
+        : `Nothing found this time. Try another city or business type.`);
+      return;
+    }
     const ids = new Set(r.ids);
     let guard = 0;
     while (guard++ < 60) {
