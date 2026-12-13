@@ -278,7 +278,7 @@ async function viewFind() {
               <label class="field"><span>Skip big names (max reviews)</span><input type="number" name="maxReviews" value="${esc(f.maxReviews)}" min="0" /><span class="hint">Places with tons of reviews are usually chains</span></label>
             </div>` : ''}
           ${t === 'osm' ? `
-            <div class="label">OpenStreetMap · free, no key</div>
+            <div class="label">OpenStreetMap · free, no key · © OpenStreetMap contributors</div>
             <p class="serif" style="font-size:19px;margin:6px 0 16px">Independent businesses from the open map. Chains are skipped. Then it reads their websites for emails and Instagram, same as Google.</p>
             <div class="grid g2">
               <label class="field"><span>Business type</span><select name="category">${(S.osmCats || []).map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>
