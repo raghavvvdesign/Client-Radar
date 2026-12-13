@@ -156,6 +156,30 @@ export default async function handler(req, res) {
       }
       return send(res, 200, await runSearch(s));
     }
+    if (path === 'ai/check' && method === 'POST') {
+      // Which Gemini models can this key use, with and without Google Search?
+      const { getKey } = await import('../lib/db.js');
+      const { fetchJson, BASES } = await import('../lib/http.js');
+      const key = await getKey('gemini');
+      const list = await fetchJson(`${BASES.gemini()}/v1beta/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+      const names = (list.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => m.name.replace('models/', '')).filter((n) => /^gemini-[\d.]+-flash(-lite)?$/.test(n));
+      const out = [];
+      for (const n of names.slice(0, 6)) {
+        const row = { model: n };
+        for (const search of [false, true]) {
+          try {
+            await fetchJson(`${BASES.gemini()}/v1beta/models/${n}:generateContent`, {
+              method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Say ok' }] }], ...(search ? { tools: [{ google_search: {} }] } : {}) }),
+            }, 30000);
+            row[search ? 'search' : 'plain'] = 'ok';
+          } catch (e) { row[search ? 'search' : 'plain'] = String(e.status || e.message).slice(0, 40); }
+        }
+        out.push(row);
+      }
+      return send(res, 200, { available: names, results: out });
+    }
     if (path === 'process' && method === 'POST') {
       return send(res, 200, await processLeads(6));
     }
