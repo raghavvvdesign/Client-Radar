@@ -258,6 +258,7 @@ const DEFAULT_FIND = {
 async function viewFind() {
   if (!S.stats) await refreshStats();
   const searches = await api('searches');
+  S.settings = await api('settings').catch(() => S.settings);
   if (!S.osmCats) S.osmCats = await api('osm/categories').catch(() => []);
   const t = S.findTab;
   const f = DEFAULT_FIND[t] || {};
@@ -287,6 +288,8 @@ async function viewFind() {
               <label class="field"><span>Name contains (optional)</span><input type="text" name="nameContains" value="${esc(f.nameContains)}" placeholder="e.g. roast, sourdough" /></label>
             </div>
             <label class="toggle mt"><input type="checkbox" name="requireContact" ${f.requireContact !== false ? 'checked' : ''} /><span class="sw"></span><span class="small">Only places with a website, email or social link</span></label>` : ''}
+          ${(t === 'web' || t === 'signals') && S.settings?.discovery?.searchBlockedUntil > Date.now() ? `
+            <div class="card pink mb" style="padding:16px"><b>Needs Google billing.</b> This tab uses Google Search through Gemini, and Google only allows that on keys with billing on. Your free key still scores leads and writes pitches. Use <b>Free map</b> or <b>Import CSV</b> to find leads for now.</div>` : ''}
           ${t === 'web' ? `
             <div class="label">Gemini searches the web for you</div>
             <p class="serif" style="font-size:19px;margin:6px 0 16px">Finds brands that just opened, are about to launch, or are rebranding. Fresh signals Google Maps won't show you.</p>
