@@ -1,7 +1,7 @@
 import { sql, ensureSchema, getSetting, setSetting, log, httpError } from '../lib/db.js';
 import { isAuthed, isCron, login, logout, makeState, checkState } from '../lib/auth.js';
 import { authUrl, exchangeCode, gmailStatus, appOrigin } from '../lib/gmail.js';
-import { connectInstagram, syncInstagram } from '../lib/instagram.js';
+import { connectInstagram, syncInstagram, igAuthUrl, igExchangeCode } from '../lib/instagram.js';
 import { rewritePitch, warmReply } from '../lib/ai.js';
 import { OSM_CATEGORIES } from '../lib/osm.js';
 import {
@@ -76,11 +76,26 @@ export default async function handler(req, res) {
       }
     }
 
+    if (path === 'instagram/callback') {
+      if (!isAuthed(req)) return redirect(res, '/?instagram=login');
+      if (q.error) return redirect(res, '/#settings?instagram=' + encodeURIComponent(q.error_description || q.error));
+      if (!checkState(q.state)) return redirect(res, '/#settings?instagram=badstate');
+      await ensureSchema();
+      try {
+        const ig = await igExchangeCode(appOrigin(req), q.code);
+        await log(null, 'instagram', 'Instagram connected: @' + ig.username);
+        return redirect(res, '/#settings?instagram=ok');
+      } catch (e) {
+        return redirect(res, '/#settings?instagram=' + encodeURIComponent(e.message.slice(0, 140)));
+      }
+    }
+
     // ---- everything else needs login ----
     if (!isAuthed(req)) throw httpError(401, 'Please log in');
     await ensureSchema();
 
     if (path === 'google/auth') return redirect(res, await authUrl(req, makeState()));
+    if (path === 'instagram/auth') return redirect(res, await igAuthUrl(appOrigin(req), makeState()));
 
     // ---------- dashboard ----------
     if (path === 'stats') {
@@ -372,11 +387,14 @@ export default async function handler(req, res) {
           places: !!(process.env.GOOGLE_PLACES_API_KEY || keys.places),
           googleClientId: !!(process.env.GOOGLE_CLIENT_ID || keys.googleClientId),
           googleClientSecret: !!(process.env.GOOGLE_CLIENT_SECRET || keys.googleClientSecret),
+          igAppId: !!(process.env.INSTAGRAM_APP_ID || keys.igAppId),
+          igAppSecret: !!(process.env.INSTAGRAM_APP_SECRET || keys.igAppSecret),
         },
         gmail: await gmailStatus(),
         instagram: { connected: !!ig.token, username: ig.username || null, lastSync: ig.lastSync || null, lastErrors: ig.lastErrors || [] },
         cron: { secretSet: !!process.env.CRON_SECRET, state: await getSetting('cronState') },
         redirectUri: appOrigin(req) + '/api/google/callback',
+        igRedirectUri: appOrigin(req) + '/api/instagram/callback',
         origin: appOrigin(req),
       });
     }
@@ -388,7 +406,7 @@ export default async function handler(req, res) {
       if (b.keys) {
         const cur = await getSetting('keys');
         for (const [k, v] of Object.entries(b.keys)) {
-          if (!['gemini', 'places', 'googleClientId', 'googleClientSecret'].includes(k)) continue;
+          if (!['gemini', 'places', 'googleClientId', 'googleClientSecret', 'igAppId', 'igAppSecret'].includes(k)) continue;
           if (v === null) delete cur[k];
           else if (typeof v === 'string' && v.trim()) cur[k] = v.trim();
         }

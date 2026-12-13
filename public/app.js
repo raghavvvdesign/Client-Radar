@@ -989,6 +989,11 @@ async function viewSettings() {
     toast(g === 'ok' ? 'Gmail connected ✓' : 'Gmail: ' + g, g === 'ok' ? 'ok' : 'err');
     history.replaceState(null, '', '#settings');
   }
+  if (hp.get('instagram')) {
+    const g = hp.get('instagram');
+    toast(g === 'ok' ? 'Instagram connected ✓' : 'Instagram: ' + g, g === 'ok' ? 'ok' : 'err');
+    history.replaceState(null, '', '#settings');
+  }
   const p = s.profile, snd = s.sending, disc = s.discovery;
   const tick = (b) => `<div class="tick">${b ? '✓' : ''}</div>`;
   shell(`
@@ -1033,12 +1038,18 @@ async function viewSettings() {
 
           <div class="check ${s.instagram.connected ? 'done' : ''}">${tick(s.instagram.connected)}<div class="grow">
             <b>Instagram</b> <span class="small muted">· ${s.instagram.connected ? '@' + esc(s.instagram.username) : 'pulls comments, DMs and story replies'}</span>
-            <details ${s.instagram.connected ? '' : 'open'}><summary class="small linkbtn">How</summary><ol>
+            <details ${s.instagram.connected ? '' : 'open'}><summary class="small linkbtn">How (one time)</summary><ol>
               <li>Go to <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">Meta for Developers</a>, create an app, pick the use case <b>Manage messaging and content on Instagram</b>.</li>
-              <li>In <b>API setup with Instagram login</b>, click <b>Add account</b> and log in with your design account.</li>
-              <li>Hit <b>Generate token</b> next to it, copy it and paste it here. The app refreshes it on its own so it won't expire.</li></ol></details>
-            <div class="row mt"><input type="password" id="kIg" placeholder="${s.instagram.connected ? 'Connected · paste to replace' : 'Paste Instagram token'}" style="flex:1" /><button class="btn sm" id="saveIg">Connect</button>
-            ${s.instagram.connected ? `<button class="btn sm light" id="discIg">Disconnect</button>` : ''}</div>
+              <li>Open <b>API setup with Instagram login</b>, then <b>Set up Instagram business login</b>. Add this redirect URL:<br><code>${esc(s.igRedirectUri)}</code> <button class="linkbtn" data-copy="${esc(s.igRedirectUri)}">copy</button></li>
+              <li>On the same screen copy the <b>Instagram app ID</b> and <b>Instagram app secret</b>, paste them below and save.</li>
+              <li>Hit <b>Connect Instagram</b> and log in on Instagram's own screen. Your password never touches this app.</li></ol></details>
+            <div class="grid g2 mt"><input type="text" id="kIgId" placeholder="${s.keys.igAppId ? 'App ID saved' : 'Instagram app ID'}" /><input type="password" id="kIgSec" placeholder="${s.keys.igAppSecret ? 'Secret saved' : 'Instagram app secret'}" /></div>
+            <div class="row mt"><button class="btn sm" id="saveIgApp">Save</button>
+              ${s.keys.igAppId && s.keys.igAppSecret ? `<a class="btn sm pink" href="/api/instagram/auth">${s.instagram.connected ? 'Reconnect Instagram' : 'Connect Instagram'}</a>` : ''}
+              ${s.instagram.connected ? `<button class="btn sm light" id="discIg">Disconnect</button>` : ''}</div>
+            <details class="mt"><summary class="small linkbtn">Or paste an access token instead</summary>
+              <div class="row mt"><input type="password" id="kIg" placeholder="${s.instagram.connected ? 'Connected · paste to replace' : 'Paste Instagram token'}" style="flex:1" /><button class="btn sm" id="saveIg">Connect</button></div>
+            </details>
           </div></div>
 
           <div class="check ${s.cron.state?.lastRun ? 'done' : ''}">${tick(s.cron.state?.lastRun)}<div class="grow">
@@ -1134,6 +1145,12 @@ async function viewSettings() {
     busy(e.target, true, 'Checking');
     try { const r = await api('instagram/connect', { method: 'POST', body: { token } }); toast(`Connected @${r.username} ✓`, 'ok'); viewSettings(); }
     catch (err) { toast(err.message, 'err'); busy(e.target, false); }
+  };
+  $('#saveIgApp').onclick = async () => {
+    const keys = { igAppId: $('#kIgId').value.trim(), igAppSecret: $('#kIgSec').value.trim() };
+    if (!keys.igAppId && !keys.igAppSecret) return toast('Paste the app ID and secret', 'err');
+    await api('settings', { method: 'POST', body: { keys } });
+    toast('Saved ✓ Now hit Connect Instagram', 'ok'); viewSettings();
   };
   const di = $('#discIg'); if (di) di.onclick = async () => { if (confirm('Disconnect Instagram?')) { await api('instagram/disconnect', { method: 'POST' }); viewSettings(); } };
   $('#runCron').onclick = async (e) => {
