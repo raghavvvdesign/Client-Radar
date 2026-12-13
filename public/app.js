@@ -90,6 +90,7 @@ function shell(inner, cover = '') {
       <a class="logo" href="#today"><i></i>Client Radar</a>
       <nav class="nav">${tabs.map(([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="dot">${n}</span>` : ''}</a>`).join('')}</nav>
       <div class="top-right">
+        <span id="scoreChip" class="chip-auto on ${S.scoringLeft ? '' : 'hidden'}" style="cursor:default"><span class="spin" style="width:10px;height:10px"></span> Scoring ${S.scoringLeft || ''}</span>
         <button class="chip-auto ${auto ? 'on' : ''}" data-go="settings">${auto ? '● Autopilot on' : '○ Autopilot off'}</button>
         <button class="iconbtn" data-act="logout">Log out</button>
       </div>
@@ -152,7 +153,40 @@ async function render() {
 }
 window.addEventListener('hashchange', render);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#modal').classList.contains('open')) closeModal(); else closeDrawer(); } });
-async function refreshStats() { S.stats = await api('stats'); return S.stats; }
+async function refreshStats() { S.stats = await api('stats'); setTimeout(ensureScoring, 0); return S.stats; }
+
+// Leads waiting to be scored get scored in the background while the app is open, on any page.
+async function ensureScoring() {
+  if (S.scoring || S.running || (S.scoringPauseUntil || 0) > Date.now()) return;
+  const left = S.stats?.counts?.unprocessed || 0;
+  if (!left) return;
+  S.scoring = true;
+  const chip = () => {
+    const el = $('#scoreChip');
+    if (!el) return;
+    el.classList.toggle('hidden', !S.scoringLeft);
+    el.lastChild.textContent = ` Scoring ${S.scoringLeft} lead${S.scoringLeft === 1 ? '' : 's'}`;
+  };
+  S.scoringLeft = left; chip();
+  try {
+    for (let i = 0; i < 100; i++) {
+      if (S.running) break; // the Find page's live feed is doing it
+      const r = await api('process', { method: 'POST' });
+      S.scoringLeft = r.remaining; chip();
+      if (!r.remaining) break;
+      if (!r.processed) { S.scoringPauseUntil = Date.now() + 60e3; break; }
+    }
+  } catch (e) {
+    S.scoringPauseUntil = Date.now() + 120e3;
+    toast('Scoring paused: ' + e.message, 'err');
+  } finally {
+    S.scoring = false; S.scoringLeft = 0; chip();
+    if (['leads', 'today'].includes(route()) && !$('#drawer').classList.contains('open')) {
+      S.stats = await api('stats').catch(() => S.stats);
+      if (route() === 'leads') { const sy = scrollY; await viewLeads(); scrollTo(0, sy); } else viewToday();
+    }
+  }
+}
 
 // ---------------- TODAY ----------------
 async function viewToday() {
@@ -585,6 +619,8 @@ async function viewLeads() {
     </div>`);
 
   $('#has').value = f.has; $('#minScore').value = f.minScore; $('#sort').value = f.sort;
+  const waiting = S.leads.filter((l) => !l.processed).length;
+  if (waiting && S.stats?.counts) { S.stats.counts.unprocessed = Math.max(S.stats.counts.unprocessed || 0, waiting); setTimeout(ensureScoring, 0); }
   $$('[data-st]').forEach((b) => b.onclick = () => { S.filters.status = b.dataset.st; S.selected.clear(); viewLeads(); });
   let tmr;
   $('#q').oninput = (e) => { clearTimeout(tmr); tmr = setTimeout(() => { S.filters.q = e.target.value; viewLeads().then(() => { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 350); };
