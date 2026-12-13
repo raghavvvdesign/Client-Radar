@@ -3,6 +3,7 @@ import { isAuthed, isCron, login, logout, makeState, checkState } from '../lib/a
 import { authUrl, exchangeCode, gmailStatus, appOrigin } from '../lib/gmail.js';
 import { connectInstagram, syncInstagram } from '../lib/instagram.js';
 import { rewritePitch, warmReply } from '../lib/ai.js';
+import { OSM_CATEGORIES } from '../lib/osm.js';
 import {
   runSearch, processLeads, insertLeads, enrollLead, sendDue, checkReplies, cron, sentLast24h, localHour,
 } from '../lib/jobs.js';
@@ -45,6 +46,7 @@ export default async function handler(req, res) {
 
     // ---- public routes ----
     if (path === 'health') return send(res, 200, { ok: true });
+    if (path === 'osm/categories') return send(res, 200, Object.entries(OSM_CATEGORIES).map(([id, c]) => ({ id, label: c.label })));
     if (path === 'login' && method === 'POST') {
       const b = await readBody(req);
       login(req, res, b.password);
@@ -126,7 +128,7 @@ export default async function handler(req, res) {
     }
     if (path === 'searches' && method === 'POST') {
       const b = await readBody(req);
-      if (!['maps', 'web', 'signals'].includes(b.source)) throw httpError(400, 'Pick a search type');
+      if (!['maps', 'osm', 'web', 'signals'].includes(b.source)) throw httpError(400, 'Pick a search type');
       const name = b.name || defaultName(b.source, b.params || {});
       const [row] = b.id
         ? await sql()`update searches set name = ${name}, source = ${b.source}, params = ${sql().json(b.params || {})}, auto = ${b.auto !== false} where id = ${b.id} returning *`
@@ -428,6 +430,7 @@ export default async function handler(req, res) {
 
 function defaultName(source, p) {
   if (source === 'maps') return `${p.query || 'Businesses'} in ${p.location || 'anywhere'}`;
+  if (source === 'osm') return `${(OSM_CATEGORIES[p.category] || {}).label || 'Businesses'} in ${p.location || 'anywhere'} (free map)`;
   if (source === 'web') return `AI: ${p.niche || p.query || 'businesses'} in ${p.location || 'anywhere'}`;
   return `Hiring posts: ${p.keywords || 'designer needed'}`;
 }

@@ -4,7 +4,7 @@ My own client finding machine. It finds businesses that need a brand designer, r
 
 **What it does**
 
-- **Find clients**: Google Maps businesses, AI web search (new openings, rebrands, launches), public "need a designer" posts, or a CSV import.
+- **Find clients**: a free OpenStreetMap search (no key), Google Maps businesses (optional, needs billing), AI web search (new openings, rebrands, launches), public "need a designer" posts, or a CSV import.
 - **Reads every website**: finds emails (even on /contact pages), Instagram, LinkedIn, X, and spots signals like an old footer, a Wix site, no HTTPS or a "coming soon" page.
 - **Scores and pitches**: Gemini scores each lead 0 to 100 and writes an email, two follow ups and a DM, pointing to the right case study.
 - **Email on autopilot**: sends from my Gmail inside a time window with a daily cap. Follow ups go out in the same thread and stop as soon as someone replies or the email bounces.

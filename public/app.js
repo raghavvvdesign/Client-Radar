@@ -10,7 +10,7 @@ const S = {
   leads: [],
   selected: new Set(),
   filters: { status: 'all', q: '', has: '', minScore: '', sort: 'score' },
-  findTab: 'maps',
+  findTab: 'osm',
   warmTab: 'new',
   outTab: 'scheduled',
   running: false,
@@ -242,7 +242,6 @@ function setupItems(st) {
   const s = S.settings;
   return [
     { title: 'Gemini key (writes pitches)', done: s ? s.keys.gemini : (st?.counts?.total > 0) },
-    { title: 'Google Maps key', done: s ? s.keys.places : true },
     { title: 'Gmail connected', done: (s?.gmail || st?.gmail)?.connected },
     { title: 'Instagram connected', done: s ? s.instagram.connected : true },
     { title: 'Autopilot schedule', done: !!(st?.cronState?.lastRun || s?.cron?.state?.lastRun) },
@@ -251,6 +250,7 @@ function setupItems(st) {
 
 // ---------------- FIND ----------------
 const DEFAULT_FIND = {
+  osm: { category: 'cafe', location: 'Austin, TX', radiusKm: '', nameContains: '', requireContact: true },
   maps: { query: 'independent coffee shop', location: 'Austin, TX', pages: 1, maxReviews: 400 },
   web: { niche: 'cafe, bakery or restaurant', location: 'United States', count: 10, focus: '' },
   signals: { keywords: 'logo, brand identity, packaging, rebrand', regions: 'US, UK, Europe', days: 30 },
@@ -258,13 +258,14 @@ const DEFAULT_FIND = {
 async function viewFind() {
   if (!S.stats) await refreshStats();
   const searches = await api('searches');
+  if (!S.osmCats) S.osmCats = await api('osm/categories').catch(() => []);
   const t = S.findTab;
   const f = DEFAULT_FIND[t] || {};
   shell(`
     <div class="split">
       <div>
         <div class="tabs">
-          ${[['maps', 'Google Maps'], ['web', 'AI web search'], ['signals', 'Hiring posts'], ['csv', 'Import CSV']].map(([k, l]) => `<button class="tab ${t === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}
+          ${[['osm', 'Free map'], ['maps', 'Google Maps'], ['web', 'AI web search'], ['signals', 'Hiring posts'], ['csv', 'Import CSV']].map(([k, l]) => `<button class="tab ${t === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}
         </div>
         <form class="card" id="findForm">
           ${t === 'maps' ? `
@@ -276,6 +277,16 @@ async function viewFind() {
               <label class="field"><span>How many</span><select name="pages"><option value="1">Up to 20</option><option value="2">Up to 40</option><option value="3">Up to 60</option></select></label>
               <label class="field"><span>Skip big names (max reviews)</span><input type="number" name="maxReviews" value="${esc(f.maxReviews)}" min="0" /><span class="hint">Places with tons of reviews are usually chains</span></label>
             </div>` : ''}
+          ${t === 'osm' ? `
+            <div class="label">OpenStreetMap · free, no key</div>
+            <p class="serif" style="font-size:19px;margin:6px 0 16px">Independent businesses from the open map. Chains are skipped. Then it reads their websites for emails and Instagram, same as Google.</p>
+            <div class="grid g2">
+              <label class="field"><span>Business type</span><select name="category">${(S.osmCats || []).map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>
+              <label class="field"><span>Where</span><input type="text" name="location" value="${esc(f.location)}" required /><span class="hint">City or neighbourhood, e.g. Brooklyn, NY or Lecce, Italy</span></label>
+              <label class="field"><span>Radius in km (optional)</span><input type="number" name="radiusKm" value="${esc(f.radiusKm)}" min="1" max="40" placeholder="auto" /></label>
+              <label class="field"><span>Name contains (optional)</span><input type="text" name="nameContains" value="${esc(f.nameContains)}" placeholder="e.g. roast, sourdough" /></label>
+            </div>
+            <label class="toggle mt"><input type="checkbox" name="requireContact" ${f.requireContact !== false ? 'checked' : ''} /><span class="sw"></span><span class="small">Only places with a website, email or social link</span></label>` : ''}
           ${t === 'web' ? `
             <div class="label">Gemini searches the web for you</div>
             <p class="serif" style="font-size:19px;margin:6px 0 16px">Finds brands that just opened, are about to launch, or are rebranding. Fresh signals Google Maps won't show you.</p>
@@ -321,6 +332,7 @@ async function viewFind() {
   $$('[data-tab]').forEach((b) => b.onclick = () => { S.findTab = b.dataset.tab; viewFind(); });
   const form = $('#findForm');
   if (t === 'maps') form.pages.value = String(f.pages || 1);
+  if (t === 'osm' && f.category) form.category.value = f.category;
   if (t === 'csv') form.file.onchange = () => previewCsv(form.file.files[0]);
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -328,7 +340,8 @@ async function viewFind() {
     const fd = Object.fromEntries(new FormData(form));
     const params = { ...fd };
     delete params.save;
-    for (const k of ['pages', 'maxReviews', 'count', 'days']) if (params[k] !== undefined) params[k] = params[k] === '' ? undefined : Number(params[k]);
+    if (t === 'osm') params.requireContact = !!fd.requireContact;
+    for (const k of ['pages', 'maxReviews', 'count', 'days', 'radiusKm']) if (params[k] !== undefined) params[k] = params[k] === '' ? undefined : Number(params[k]);
     DEFAULT_FIND[t] = { ...DEFAULT_FIND[t], ...params };
     await runLive({ source: t, params, save: !!fd.save });
   };
@@ -340,7 +353,7 @@ async function renderSaved(searches) {
   if (!searches) searches = await api('searches');
   el.innerHTML = searches.length ? searches.map((s) => `
     <div class="li">
-      <div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc({ maps: 'Google Maps', web: 'AI web', signals: 'Hiring posts' }[s.source])} · ran ${ago(s.last_run)}${s.last_run ? ` · ${s.last_count} new` : ''}</div></div>
+      <div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc({ maps: 'Google Maps', osm: 'Free map', web: 'AI web', signals: 'Hiring posts' }[s.source])} · ran ${ago(s.last_run)}${s.last_run ? ` · ${s.last_count} new` : ''}</div></div>
       <label class="toggle" title="Run daily"><input type="checkbox" data-auto="${s.id}" ${s.auto ? 'checked' : ''} /><span class="sw"></span></label>
       <button class="btn xs" data-run="${s.id}">Run</button>
       <button class="btn xs light" data-del="${s.id}">✕</button>
@@ -367,7 +380,7 @@ async function runLive({ source, params, save, searchId, label }) {
   const btn = $('#findForm button.btn');
   busy(btn, true, 'Working');
   const steps = [
-    source === 'maps' || (!source && label) ? 'Searching' : 'Searching the web with Gemini',
+    source === 'maps' ? 'Searching Google Maps' : source === 'osm' ? 'Searching OpenStreetMap' : (!source && label) ? 'Searching' : 'Searching the web with Gemini',
     'Reading websites for emails and Instagram',
     'Scoring fit and writing pitches',
   ];
@@ -652,12 +665,12 @@ function renderLead({ lead: l, outbox, activity }) {
   d.innerHTML = `<div class="shade"></div><div class="panel">
     <div class="panel-top">
       <button class="btn xs light x" data-close>✕</button>
-      <div class="label">${esc({ maps: 'Google Maps', web: 'AI web search', signal: 'Hiring post', csv: 'CSV import', manual: 'Added by you', instagram: 'Instagram' }[l.source] || l.source)} · found ${ago(l.created_at)}</div>
+      <div class="label">${esc({ maps: 'Google Maps', osm: 'OpenStreetMap', web: 'AI web search', signal: 'Hiring post', csv: 'CSV import', manual: 'Added by you', instagram: 'Instagram' }[l.source] || l.source)} · found ${ago(l.created_at)}</div>
       <h2>${esc(l.name)}</h2>
       <div class="row" style="margin-bottom:12px">${scoreBadge(l.score, l.processed)}<div class="serif" style="font-size:19px;line-height:1.2;color:#ddd;flex:1;min-width:0">${esc(l.score_reason || 'Not scored yet')}</div></div>
       <div class="links">
         ${l.website ? `<a href="${esc(l.website)}" target="_blank" rel="noopener">${esc(l.domain || l.website)}</a>` : ''}
-        ${l.maps_url ? `<a href="${esc(l.maps_url)}" target="_blank" rel="noopener">${l.source === 'signal' ? 'Original post' : 'Google Maps'}</a>` : ''}
+        ${l.maps_url ? `<a href="${esc(l.maps_url)}" target="_blank" rel="noopener">${l.source === 'signal' ? 'Original post' : l.source === 'osm' ? 'On the map' : 'Google Maps'}</a>` : ''}
         ${l.instagram ? `<a href="https://instagram.com/${esc(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}
         ${l.linkedin ? `<a href="${esc(l.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>` : ''}
         ${l.x ? `<a href="${xUrl(l.x)}" target="_blank" rel="noopener">X @${esc(l.x)}</a>` : ''}
@@ -987,7 +1000,7 @@ async function viewSettings() {
           </div></div>
 
           <div class="check ${s.keys.places ? 'done' : ''}">${tick(s.keys.places)}<div class="grow">
-            <b>Google Maps key</b> <span class="small muted">· finds local businesses</span>
+            <b>Google Maps key</b> <span class="small muted">· optional, the free map works without it</span>
             <details ${s.keys.places ? '' : 'open'}><summary class="small linkbtn">How</summary><ol>
               <li>Go to <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> and create a project called <b>Client Radar</b>.</li>
               <li>Turn on <a href="https://console.cloud.google.com/apis/library/places.googleapis.com" target="_blank" rel="noopener">Places API (New)</a> and <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a> for that project.</li>
