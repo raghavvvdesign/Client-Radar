@@ -911,7 +911,7 @@ async function viewWarm() {
       <p class="serif" style="font-size:19px;margin:4px 0 0">People who already noticed you. Comments, DMs and story replies, all in one list.</p></div>
       ${ig.connected ? `<button class="btn pink" id="syncBtn">Sync now</button>` : ''}
     </div>
-    ${!ig.connected ? `<div class="card empty"><div class="big">Connect Instagram</div><p class="muted">Paste your Instagram token in Settings and your comments and DMs land here.</p><a class="btn" href="#settings">Open settings</a></div>` : `
+    ${!ig.connected ? `<div class="card empty"><div class="big">Connect Instagram</div><p class="muted">Connect Instagram in Settings and your comments and DMs land here.</p><a class="btn" href="#settings">Open settings</a></div>` : `
     <div class="tabs">${[['new', 'New'], ['added', 'In pipeline'], ['done', 'Done'], ['all', 'All']].map(([k, l]) => `<button class="tab ${S.warmTab === k ? 'on' : ''}" data-wt="${k}">${l}</button>`).join('')}</div>
     ${(ig.lastErrors || []).length ? `<div class="card flat small mb">Last sync had issues: ${esc(ig.lastErrors.join(' · '))}</div>` : ''}
     <div class="grid g2">${items.length ? items.map((w) => `
@@ -1075,13 +1075,15 @@ async function viewSettings() {
           <div class="check ${s.instagram.connected ? 'done' : ''}">${tick(s.instagram.connected)}<div class="grow">
             <b>Instagram</b> <span class="small muted">· ${s.instagram.connected ? '@' + esc(s.instagram.username) : 'pulls comments, DMs and story replies'}</span>
             <details ${s.instagram.connected ? '' : 'open'}><summary class="small linkbtn">How (one time)</summary><ol>
-              <li>Go to <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">Meta for Developers</a>, create an app, pick the use case <b>Manage messaging and content on Instagram</b>.</li>
-              <li>Open <b>API setup with Instagram login</b>, then <b>Set up Instagram business login</b>. Add this redirect URL:<br><code>${esc(s.igRedirectUri)}</code> <button class="linkbtn" data-copy="${esc(s.igRedirectUri)}">copy</button></li>
-              <li>On the same screen copy the <b>Instagram app ID</b> and <b>Instagram app secret</b>, paste them below and save.</li>
-              <li>Hit <b>Connect Instagram</b> and log in on Instagram's own screen. Your password never touches this app.</li></ol></details>
-            <div class="grid g2 mt"><input type="text" id="kIgId" placeholder="${s.keys.igAppId ? 'App ID saved' : 'Instagram app ID'}" /><input type="password" id="kIgSec" placeholder="${s.keys.igAppSecret ? 'Secret saved' : 'Instagram app secret'}" /></div>
+              <li>Go to <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">Meta for Developers</a>, create an app, pick the use case <b>Manage messaging and content on Instagram</b> and connect your business portfolio.</li>
+              <li>Open <b>Use cases > Customize > API setup with Unified login</b>. Create a configuration and register this redirect URL:<br><code>${esc(s.igRedirectUri)}</code> <button class="linkbtn" data-copy="${esc(s.igRedirectUri)}">copy</button></li>
+              <li>Copy the <b>Configuration ID</b> from that screen, plus the <b>App ID</b> and <b>App secret</b> from <b>App settings > Basic</b>. Paste all three below and save.</li>
+              <li>Add your Instagram account as an <b>Instagram Tester</b> under App roles and accept the invite on Instagram.</li>
+              <li>Hit <b>Connect Instagram</b>, log in on Meta's own screen and pick your Instagram account. Your password never touches this app.</li></ol></details>
+            <div class="grid g2 mt"><input type="text" id="kIgId" placeholder="${s.keys.igAppId ? 'App ID saved' : 'Meta App ID'}" /><input type="password" id="kIgSec" placeholder="${s.keys.igAppSecret ? 'Secret saved' : 'Meta App secret'}" /></div>
+            <div class="mt"><input type="text" id="kIgCfg" placeholder="${s.keys.igConfigId ? 'Configuration ID saved' : 'Configuration ID'}" /></div>
             <div class="row mt"><button class="btn sm" id="saveIgApp">Save</button>
-              ${s.keys.igAppId && s.keys.igAppSecret ? `<a class="btn sm pink" href="/api/instagram/auth">${s.instagram.connected ? 'Reconnect Instagram' : 'Connect Instagram'}</a>` : ''}
+              ${s.keys.igAppId && s.keys.igAppSecret && s.keys.igConfigId ? `<a class="btn sm pink" href="/api/instagram/auth">${s.instagram.connected ? 'Reconnect Instagram' : 'Connect Instagram'}</a>` : ''}
               ${s.instagram.connected ? `<button class="btn sm light" id="discIg">Disconnect</button>` : ''}</div>
             <details class="mt"><summary class="small linkbtn">Or paste an access token instead</summary>
               <div class="row mt"><input type="password" id="kIg" placeholder="${s.instagram.connected ? 'Connected · paste to replace' : 'Paste Instagram token'}" style="flex:1" /><button class="btn sm" id="saveIg">Connect</button></div>
@@ -1183,8 +1185,8 @@ async function viewSettings() {
     catch (err) { toast(err.message, 'err'); busy(e.target, false); }
   };
   $('#saveIgApp').onclick = async () => {
-    const keys = { igAppId: $('#kIgId').value.trim(), igAppSecret: $('#kIgSec').value.trim() };
-    if (!keys.igAppId && !keys.igAppSecret) return toast('Paste the app ID and secret', 'err');
+    const keys = { igAppId: $('#kIgId').value.trim(), igAppSecret: $('#kIgSec').value.trim(), igConfigId: $('#kIgCfg').value.trim() };
+    if (!keys.igAppId && !keys.igAppSecret && !keys.igConfigId) return toast('Paste the app ID, secret and configuration ID', 'err');
     await api('settings', { method: 'POST', body: { keys } });
     toast('Saved ✓ Now hit Connect Instagram', 'ok'); viewSettings();
   };

@@ -389,6 +389,7 @@ export default async function handler(req, res) {
           googleClientSecret: !!(process.env.GOOGLE_CLIENT_SECRET || keys.googleClientSecret),
           igAppId: !!(process.env.INSTAGRAM_APP_ID || keys.igAppId),
           igAppSecret: !!(process.env.INSTAGRAM_APP_SECRET || keys.igAppSecret),
+          igConfigId: !!(process.env.INSTAGRAM_CONFIG_ID || keys.igConfigId),
         },
         gmail: await gmailStatus(),
         instagram: { connected: !!ig.token, username: ig.username || null, lastSync: ig.lastSync || null, lastErrors: ig.lastErrors || [] },
@@ -406,7 +407,7 @@ export default async function handler(req, res) {
       if (b.keys) {
         const cur = await getSetting('keys');
         for (const [k, v] of Object.entries(b.keys)) {
-          if (!['gemini', 'places', 'googleClientId', 'googleClientSecret', 'igAppId', 'igAppSecret'].includes(k)) continue;
+          if (!['gemini', 'places', 'googleClientId', 'googleClientSecret', 'igAppId', 'igAppSecret', 'igConfigId'].includes(k)) continue;
           if (v === null) delete cur[k];
           else if (typeof v === 'string' && v.trim()) cur[k] = v.trim();
         }
