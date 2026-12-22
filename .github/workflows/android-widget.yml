@@ -48,4 +48,5 @@ jobs:
           files: |
             radar-widget.apk
             version.txt
+            shots/**/*.png
           make_latest: true
