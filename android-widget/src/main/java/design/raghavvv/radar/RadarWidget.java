@@ -50,7 +50,7 @@ public class RadarWidget extends AppWidgetProvider {
                     }
                     new JSONObject(sb.toString()); // only keep a reply that parses
                     SharedPreferences p = prefs(app);
-                    p.edit().putString("json", sb.toString()).putBoolean("wink", !p.getBoolean("wink", false)).apply();
+                    p.edit().putString("json", sb.toString()).apply();
                 }
             } catch (Exception ignored) {
                 // keep showing the last good numbers
@@ -86,7 +86,6 @@ public class RadarWidget extends AppWidgetProvider {
                 v.setContentDescription(R.id.sent, sent + " of " + cap + " emails sent today");
             }
         } catch (Exception ignored) { }
-        v.setImageViewResource(R.id.mascot, p.getBoolean("wink", false) ? R.drawable.mascot_wink : R.drawable.mascot);
 
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE));

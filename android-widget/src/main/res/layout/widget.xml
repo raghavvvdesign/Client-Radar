@@ -48,9 +48,20 @@
                     android:layout_marginTop="2dp" android:text="" android:textColor="#BDBDBD"
                     android:textSize="14sp" android:maxLines="1" />
             </LinearLayout>
-            <ImageView android:id="@+id/mascot" android:layout_width="92dp" android:layout_height="match_parent"
-                android:layout_gravity="bottom" android:scaleType="fitEnd" android:adjustViewBounds="true"
-                android:src="@drawable/mascot" android:contentDescription="Radar envelope" />
+            <FrameLayout android:layout_width="92dp" android:layout_height="match_parent">
+                <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitEnd" android:src="@drawable/mascot_body"
+                    android:contentDescription="Radar envelope" />
+                <!-- Two identical pairs of eyes: every 15 s the flipper swaps them, and the incoming pair plays a blink. -->
+                <ViewFlipper android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:autoStart="true" android:flipInterval="15000"
+                    android:inAnimation="@anim/blink">
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                </ViewFlipper>
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

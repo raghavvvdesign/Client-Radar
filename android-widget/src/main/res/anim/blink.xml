@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eyes squeeze shut and open again around their own line (y 88 of 120 in the drawing). -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromXScale="1" android:toXScale="1" android:fromYScale="1" android:toYScale="0.08"
+    android:pivotX="50%" android:pivotY="73%" android:duration="110"
+    android:repeatCount="1" android:repeatMode="reverse" />
