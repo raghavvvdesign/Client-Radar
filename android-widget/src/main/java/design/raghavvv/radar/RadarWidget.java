@@ -63,6 +63,7 @@ public class RadarWidget extends AppWidgetProvider {
                     SharedPreferences p = prefs(app);
                     p.edit().putString("json", sb.toString()).apply();
                 }
+                checkForUpdate(app);
             } catch (Exception ignored) {
                 // keep showing the last good numbers
             } finally {
@@ -139,7 +140,38 @@ public class RadarWidget extends AppWidgetProvider {
         }
     }
 
+    static final String RELEASES = "https://api.github.com/repos/raghavvvdesign/Client-Radar/releases/latest";
+
+    /** Looks for a newer build on GitHub; the widget then shows an Update button. */
+    static void checkForUpdate(Context ctx) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(RELEASES).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            if (c.getResponseCode() != 200) return;
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
+                String line;
+                while ((line = r.readLine()) != null) sb.append(line);
+            }
+            String tag = new JSONObject(sb.toString()).optString("tag_name", "");
+            if (!tag.startsWith("radar-widget-")) return;
+            int latest = Integer.parseInt(tag.substring("radar-widget-".length()));
+            long mine = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).getLongVersionCode();
+            SharedPreferences.Editor e = prefs(ctx).edit();
+            if (latest > mine) e.putString("update", "https://github.com/raghavvvdesign/Client-Radar/releases/download/" + tag + "/radar-widget.apk");
+            else e.remove("update");
+            e.apply();
+        } catch (Exception ignored) { }
+    }
+
     static void taps(Context ctx, RemoteViews v) {
+        if (prefs(ctx).getString("update", null) != null) {
+            v.setViewVisibility(R.id.update, android.view.View.VISIBLE);
+            Intent up = new Intent(ctx, UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            v.setOnClickPendingIntent(R.id.update, PendingIntent.getActivity(ctx, 2, up, PendingIntent.FLAG_IMMUTABLE));
+        }
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE));
         Intent refresh = new Intent(ctx, RadarWidget.class).setAction(REFRESH);
