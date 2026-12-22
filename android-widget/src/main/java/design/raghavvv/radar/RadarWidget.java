@@ -230,7 +230,7 @@ public class RadarWidget extends AppWidgetProvider {
             String url = "https://github.com/raghavvvdesign/Client-Radar/releases/download/radar-widget-" + latest + "/radar-widget.apk";
             p.edit().putString("update", url).apply();
             if (!p.getBoolean("needsTap", false)) install(ctx, url, false);
-        } catch (Exception ignored) { }
+        } catch (Exception e) { report(ctx, "checkForUpdate", e); }
     }
 
     /** Downloads the build and hands it to Android's installer as an update of this app. */
@@ -259,6 +259,8 @@ public class RadarWidget extends AppWidgetProvider {
 
     static void installed(Context ctx, Intent intent) {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status != PackageInstaller.STATUS_SUCCESS)
+            report(ctx, "update", new Exception("installer status " + status + ": " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (intent.getBooleanExtra("fromScreen", false) && confirm != null) {
