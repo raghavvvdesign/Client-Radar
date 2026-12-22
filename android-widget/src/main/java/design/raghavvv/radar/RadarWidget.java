@@ -39,13 +39,19 @@ public class RadarWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        SyncJob.schedule(ctx);
         reload(ctx);
+    }
+
+    @Override
+    public void onDisabled(Context ctx) {
+        SyncJob.cancel(ctx);
     }
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
         String a = intent.getAction();
-        if (REFRESH.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) reload(ctx);
+        if (REFRESH.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { SyncJob.schedule(ctx); reload(ctx); }
         else if (INSTALLED.equals(a)) installed(ctx.getApplicationContext(), intent);
         else super.onReceive(ctx, intent);
     }
@@ -55,28 +61,31 @@ public class RadarWidget extends AppWidgetProvider {
         draw(app); // show the last numbers right away
         final PendingResult done = goAsync();
         new Thread(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget").openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                if (c.getResponseCode() == 200) {
-                    StringBuilder sb = new StringBuilder();
-                    try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
-                        String line;
-                        while ((line = r.readLine()) != null) sb.append(line);
-                    }
-                    new JSONObject(sb.toString()); // only keep a reply that parses
-                    SharedPreferences p = prefs(app);
-                    p.edit().putString("json", sb.toString()).apply();
-                }
-                checkForUpdate(app);
-            } catch (Exception ignored) {
-                // keep showing the last good numbers
-            } finally {
-                draw(app);
-                done.finish();
-            }
+            try { sync(app); } finally { done.finish(); }
         }).start();
+    }
+
+    /** Fetches fresh numbers, installs any newer build, and redraws. Runs off the main thread. */
+    static void sync(Context app) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget").openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            if (c.getResponseCode() == 200) {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                }
+                new JSONObject(sb.toString()); // only keep a reply that parses
+                prefs(app).edit().putString("json", sb.toString()).apply();
+            }
+            checkForUpdate(app);
+        } catch (Exception ignored) {
+            // keep showing the last good numbers
+        } finally {
+            draw(app);
+        }
     }
 
     static SharedPreferences prefs(Context ctx) {
