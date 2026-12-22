@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
@@ -180,13 +181,39 @@ public class RadarWidget extends AppWidgetProvider {
 
     static String repliesText(int r) { return r + (r == 1 ? " reply" : " replies"); }
 
+    /** Widgets can't use an app's own fonts, so brand text is drawn as a picture in that font. */
+    static Typeface font(Context ctx, String file) {
+        try { return Typeface.createFromAsset(ctx.getAssets(), file); } catch (Exception e) { return Typeface.DEFAULT; }
+    }
+
+    static Bitmap words(Context ctx, String text, String file, float sp, int color) {
+        float d = ctx.getResources().getDisplayMetrics().scaledDensity;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(font(ctx, file));
+        p.setTextSize(sp * d);
+        p.setColor(color);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        int w = Math.max(1, (int) Math.ceil(p.measureText(text))), h = Math.max(1, (int) Math.ceil(fm.descent - fm.ascent));
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        new Canvas(b).drawText(text, 0, -fm.ascent, p);
+        return b;
+    }
+
+    static final String GOTHIC = "league_gothic.ttf", MONO = "pt_mono.ttf";
+    static final int GREY = 0xFFBDBDBD, PINK = 0xFFFF4FA3;
+
+    static void hero(Context ctx, RemoteViews v, Stats st, float sp) {
+        v.setImageViewBitmap(R.id.sent, words(ctx, st.ok ? String.valueOf(st.sent) : "–", GOTHIC, sp, PINK));
+        if (st.ok) v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
+    }
+
     static RemoteViews small(Context ctx, Stats st) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_small);
+        v.setImageViewBitmap(R.id.lbl, words(ctx, "SENT TODAY", MONO, 11, GREY));
+        hero(ctx, v, st, 44);
         if (st.ok) {
-            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
             v.setTextViewText(R.id.cap, "/" + st.cap);
             v.setTextViewText(R.id.line1, st.pending + " pending");
-            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
         }
         taps(ctx, v);
         return v;
@@ -194,13 +221,13 @@ public class RadarWidget extends AppWidgetProvider {
 
     static RemoteViews wide(Context ctx, Stats st) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
+        v.setImageViewBitmap(R.id.lbl, words(ctx, "EMAILS SENT TODAY", MONO, 12, GREY));
+        hero(ctx, v, st, 50);
         if (st.ok) {
-            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
             v.setTextViewText(R.id.cap, "/" + st.cap);
             v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, st.sent * 100 / st.cap)), false);
             v.setTextViewText(R.id.line1, st.pending + " pending · " + repliesText(st.replies));
             v.setTextViewText(R.id.line2, st.ig + " new IG leads");
-            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
         }
         taps(ctx, v);
         return v;
@@ -208,14 +235,14 @@ public class RadarWidget extends AppWidgetProvider {
 
     static RemoteViews large(Context ctx, Stats st, int widthDp) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_large);
-        v.setTextViewText(R.id.title, widthDp >= 250 ? "Emails sent today (max " + st.cap + ")" : "Sent today");
+        v.setImageViewBitmap(R.id.title, words(ctx, widthDp >= 250 ? "EMAILS SENT TODAY · MAX " + st.cap : "SENT TODAY", MONO, 12, GREY));
+        v.setImageViewBitmap(R.id.weekLbl, words(ctx, "SENT THIS WEEK", MONO, 12, GREY));
+        hero(ctx, v, st, 56);
         if (st.ok) {
-            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
             v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, st.sent * 100 / st.cap)), false);
             v.setTextViewText(R.id.pending, String.valueOf(st.pending));
             v.setTextViewText(R.id.replies, String.valueOf(st.replies));
             v.setTextViewText(R.id.ig, String.valueOf(st.ig));
-            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
             if (st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62));
         }
         taps(ctx, v);
@@ -232,6 +259,7 @@ public class RadarWidget extends AppWidgetProvider {
         text.setColor(0xFFBDBDBD);
         text.setTextSize(11 * d);
         text.setTextAlign(Paint.Align.CENTER);
+        text.setTypeface(font(ctx, MONO));
         int n = st.week.length, max = 1;
         for (int x : st.week) max = Math.max(max, x);
         float slot = (float) w / n, bw = Math.min(slot * 0.6f, 28 * d), base = h - 18 * d, top = 4 * d;
