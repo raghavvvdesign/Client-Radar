@@ -48,16 +48,18 @@ public class RealHostTest {
         File dir = new File(ctx.getExternalFilesDir(null), "shots");
         dir.mkdirs();
         // Moto G64 cells: about 90 x 120 dp each in a 4 x 5 grid.
-        int[][] sizes = { {170, 130}, {380, 230}, {380, 300}, {380, 340}, {380, 400}, {200, 450}, {380, 480}, {380, 560}, {380, 620}, {380, 680} };
+        int[][] sizes = { {170, 170}, {416, 170}, {416, 365}, {200, 365}, {416, 420}, {416, 500}, {200, 520}, {416, 560}, {416, 624}, {200, 624} };
         ArrayList<SizeF> all = new ArrayList<>();
         for (int[] s : sizes) all.add(new SizeF(s[0], s[1]));
         float dens = ctx.getResources().getDisplayMetrics().density;
+        RadarWidget.factorOverride = 1.28f; // act like the Moto launcher: it reports 1/1.28 of the real height
         for (int[] s : sizes) {
             Bundle o = new Bundle();
             o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, s[0]);
             o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, s[0]);
-            o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, s[1]);
-            o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, s[1]);
+            int rep = Math.round(s[1] / 1.28f);
+            o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, rep);
+            o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, rep);
             o.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, new ArrayList<>(Collections.singletonList(new SizeF(s[0], s[1]))));
             mgr.updateAppWidgetOptions(id, o);
             Thread.sleep(800);

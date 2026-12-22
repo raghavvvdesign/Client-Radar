@@ -37,10 +37,10 @@ public class WidgetRenderTest {
         dir.mkdirs();
         shot(ctx, RadarWidget.small(ctx, st), 170, 180, new File(dir, "1-small.png"));
         shot(ctx, RadarWidget.wide(ctx, st), 380, 220, new File(dir, "2-wide.png"));
-        shot(ctx, RadarWidget.large(ctx, st, 380, 64, false), 380, 360, new File(dir, "3-large-short.png"));
+        shot(ctx, RadarWidget.large(ctx, st, 380, 50, false), 380, 360, new File(dir, "3-large-short.png"));
         shot(ctx, RadarWidget.large(ctx, st, 200, 150, false), 200, 520, new File(dir, "4-tall-narrow.png"));
         shot(ctx, RadarWidget.large(ctx, st, 380, 150, false), 380, 520, new File(dir, "5-large.png"));
-        shot(ctx, RadarWidget.large(ctx, st, 380, 110, true), 380, 700, new File(dir, "6-full-height.png"));
+        shot(ctx, RadarWidget.large(ctx, st, 380, 80, true), 380, 700, new File(dir, "6-full-height.png"));
         // The real draw path, as the launcher calls it, must not throw either.
         RadarWidget.drawAll(ctx);
     }

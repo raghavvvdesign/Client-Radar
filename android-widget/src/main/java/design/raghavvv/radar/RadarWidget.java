@@ -189,6 +189,14 @@ public class RadarWidget extends AppWidgetProvider {
         }).start();
     }
 
+    /** Set by the tests; otherwise 1, or Motorola's correction measured on a Moto G64 (reports 476 dp for 624 dp). */
+    static float factorOverride = 0;
+
+    static float heightFactor() {
+        if (factorOverride > 0) return factorOverride;
+        return "motorola".equalsIgnoreCase(Build.MANUFACTURER) ? 1.28f : 1f;
+    }
+
     static void drawAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class));
@@ -196,31 +204,20 @@ public class RadarWidget extends AppWidgetProvider {
         synchronized (CACHE) { CACHE.clear(); }
         for (int id : ids) {
             Bundle o = mgr.getAppWidgetOptions(id);
-            if (Build.VERSION.SDK_INT >= 31) {
-                // The launcher picks the layout that fits each size as the person resizes.
-                Map<SizeF, RemoteViews> m = new HashMap<>();
-                m.put(new SizeF(150f, 110f), small(ctx, st));
-                m.put(new SizeF(250f, 110f), wide(ctx, st));
-                int wide = Math.max(250, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280));
-                // The week chart only comes in when the widget is tall enough to show it whole.
-                // Tall sizes: the week chart is drawn to fill the room left under the numbers, in steps,
-                // so there is no empty band and the chart is never cut. Very tall adds the pipeline rows.
-                for (int h : new int[] { 330, 370, 420, 470, 530 }) {
-                    int c = Math.min(170, h - 322);
-                    m.put(new SizeF(150f, h), large(ctx, st, 200, c, false));
-                    m.put(new SizeF(250f, h), large(ctx, st, wide, c, false));
-                }
-                for (int h : new int[] { 600, 660 }) {
-                    int c = Math.min(170, h - 537);
-                    m.put(new SizeF(150f, h), large(ctx, st, 200, c, true));
-                    m.put(new SizeF(250f, h), large(ctx, st, wide, c, true));
-                }
-                mgr.updateAppWidget(id, new RemoteViews(m));
-            } else {
-                int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
-                int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-                mgr.updateAppWidget(id, h >= 330 ? large(ctx, st, w, Math.min(170, h - (h >= 600 ? 537 : 322)), h >= 600) : w < 250 ? small(ctx, st) : wide(ctx, st));
+            // One layout per widget, chosen from the size the launcher reports and redrawn when it is resized.
+            // Some launchers (Motorola) report less height than the widget really has, so that is corrected for.
+            int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+            if (w <= 0) w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+            int h = Math.round(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110) * heightFactor());
+            RemoteViews v;
+            if (h < 330) v = w < 250 ? small(ctx, st) : wide(ctx, st);
+            else {
+                boolean extra = h >= 600;
+                // Room left for the week chart under everything else, with a little to spare.
+                int chart = h - (extra ? 526 : 308) - 14;
+                v = large(ctx, st, Math.max(200, w), Math.min(190, chart), extra);
             }
+            mgr.updateAppWidget(id, v);
         }
     }
 
@@ -388,8 +385,10 @@ public class RadarWidget extends AppWidgetProvider {
                 v.setViewVisibility(R.id.foot, android.view.View.VISIBLE);
                 v.setTextViewText(R.id.foot, "Autopilot " + (st.autopilot ? "on" : "off") + (st.lastRun != null ? " · last run " + clock(ctx, st.lastRun) : ""));
             }
-            if (st.week.length > 0 && chartDp >= 48) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62, chartDp));
-            else v.setViewVisibility(R.id.chart, android.view.View.GONE);
+            if (st.week.length > 0 && chartDp >= 40) {
+                v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62, chartDp));
+                if (Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.chart, chartDp, android.util.TypedValue.COMPLEX_UNIT_DIP);
+            } else v.setViewVisibility(R.id.chart, android.view.View.GONE);
         }
         taps(ctx, v);
         return v;
@@ -420,13 +419,13 @@ public class RadarWidget extends AppWidgetProvider {
         // The widget scales this picture to fit the room left.
         float d = Math.min(2.6f, ctx.getResources().getDisplayMetrics().density); // capped, and no transparency (RGB_565) keeps the picture light
         // The "SENT THIS WEEK" label is part of the picture, so label and bars always scale together.
-        Bitmap lbl = drawWordsAt(ctx, "SENT THIS WEEK", MONO, 12 * d, GREY);
-        int lh = lbl.getHeight() + (int) (8 * d);
-        int w = Math.max(100, (int) (widthDp * d)), h = lh + (int) (chartDp * d);
+        Bitmap lbl = chartDp >= 60 ? drawWordsAt(ctx, "SENT THIS WEEK", MONO, 12 * d, GREY) : null;
+        int lh = lbl == null ? 0 : lbl.getHeight() + (int) (8 * d);
+        int w = Math.max(100, (int) (widthDp * d)), h = (int) (chartDp * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(b);
         c.drawColor(0xFF1E1E1E); // the card colour
-        c.drawBitmap(lbl, 0, 0, null);
+        if (lbl != null) c.drawBitmap(lbl, 0, 0, null);
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(0xFFBDBDBD);
         text.setTextSize(11 * d);
