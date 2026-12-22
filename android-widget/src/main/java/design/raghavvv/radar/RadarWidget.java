@@ -188,17 +188,18 @@ public class RadarWidget extends AppWidgetProvider {
                 m.put(new SizeF(250f, 110f), wide(ctx, st));
                 int wide = Math.max(250, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280));
                 // The week chart only comes in when the widget is tall enough to show it whole.
-                m.put(new SizeF(150f, 280f), large(ctx, st, 200, false, false));
-                m.put(new SizeF(250f, 280f), large(ctx, st, wide, false, false));
-                m.put(new SizeF(150f, 430f), large(ctx, st, 200, true, false));
-                m.put(new SizeF(250f, 430f), large(ctx, st, wide, true, false));
-                m.put(new SizeF(150f, 640f), large(ctx, st, 200, true, true));
-                m.put(new SizeF(250f, 640f), large(ctx, st, wide, true, true));
+                // Tall sizes: the week chart takes whatever room is left (scaled whole, never cut).
+                m.put(new SizeF(150f, 280f), large(ctx, st, 200, 64, false));
+                m.put(new SizeF(250f, 280f), large(ctx, st, wide, 64, false));
+                m.put(new SizeF(150f, 400f), large(ctx, st, 200, 150, false));
+                m.put(new SizeF(250f, 400f), large(ctx, st, wide, 150, false));
+                m.put(new SizeF(150f, 560f), large(ctx, st, 200, 110, true));
+                m.put(new SizeF(250f, 560f), large(ctx, st, wide, 110, true));
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else {
                 int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
                 int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, h >= 430, h >= 640) : w < 250 ? small(ctx, st) : wide(ctx, st));
+                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, h >= 400 ? 150 : 64, h >= 560) : w < 250 ? small(ctx, st) : wide(ctx, st));
             }
         }
     }
@@ -344,11 +345,9 @@ public class RadarWidget extends AppWidgetProvider {
         return v;
     }
 
-    static RemoteViews large(Context ctx, Stats st, int widthDp, boolean week, boolean extra) {
+    static RemoteViews large(Context ctx, Stats st, int widthDp, int chartDp, boolean extra) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_large);
         v.setImageViewBitmap(R.id.title, words(ctx, widthDp >= 250 ? "EMAILS SENT TODAY · MAX " + st.cap : "SENT TODAY", MONO, 12, GREY));
-        if (week) v.setImageViewBitmap(R.id.weekLbl, words(ctx, "SENT THIS WEEK", MONO, 12, GREY));
-        else { v.setViewVisibility(R.id.weekLbl, android.view.View.GONE); v.setViewVisibility(R.id.chart, android.view.View.GONE); }
         hero(ctx, v, st, 56);
         if (st.ok) {
             v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, st.sent * 100 / st.cap)), false);
@@ -367,7 +366,7 @@ public class RadarWidget extends AppWidgetProvider {
                 v.setViewVisibility(R.id.foot, android.view.View.VISIBLE);
                 v.setTextViewText(R.id.foot, "Autopilot " + (st.autopilot ? "on" : "off") + (st.lastRun != null ? " · last run " + clock(ctx, st.lastRun) : ""));
             }
-            if (week && st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62));
+            if (st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62, chartDp));
         }
         taps(ctx, v);
         return v;
@@ -383,22 +382,26 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     /** Pink capsule bars for the last 7 days, today brightest, with day names under them. */
-    static Bitmap chart(Context ctx, Stats st, int widthDp) {
-        String key = "chart|" + widthDp;
+    static Bitmap chart(Context ctx, Stats st, int widthDp, int chartDp) {
+        String key = "chart|" + widthDp + "|" + chartDp;
         synchronized (CACHE) {
             Bitmap hit = CACHE.get(key);
             if (hit != null) return hit;
         }
-        Bitmap b = drawChart(ctx, st, widthDp);
+        Bitmap b = drawChart(ctx, st, widthDp, chartDp);
         synchronized (CACHE) { CACHE.put(key, b); }
         return b;
     }
 
-    static Bitmap drawChart(Context ctx, Stats st, int widthDp) {
+    static Bitmap drawChart(Context ctx, Stats st, int widthDp, int chartDp) {
         float d = ctx.getResources().getDisplayMetrics().density;
-        int w = Math.max(100, (int) (widthDp * d)), h = (int) (72 * d);
+        // The "SENT THIS WEEK" label is part of the picture, so label and bars always scale together.
+        Bitmap lbl = words(ctx, "SENT THIS WEEK", MONO, 12, GREY);
+        int lh = lbl.getHeight() + (int) (8 * d);
+        int w = Math.max(100, (int) (widthDp * d)), h = lh + (int) (chartDp * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
+        c.drawBitmap(lbl, 0, 0, null);
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(0xFFBDBDBD);
         text.setTextSize(11 * d);
@@ -406,7 +409,7 @@ public class RadarWidget extends AppWidgetProvider {
         text.setTypeface(font(ctx, MONO));
         int n = st.week.length, max = 1;
         for (int x : st.week) max = Math.max(max, x);
-        float slot = (float) w / n, bw = Math.min(slot * 0.6f, 28 * d), base = h - 18 * d, top = 4 * d;
+        float slot = (float) w / n, bw = Math.min(slot * 0.6f, 28 * d), base = h - 18 * d, top = lh + 4 * d;
         for (int i = 0; i < n; i++) {
             float cx = slot * i + slot / 2, bh = Math.max(4 * d, (base - top) * st.week[i] / max);
             bar.setColor(i == n - 1 ? 0xFFFF4FA3 : 0xFF6E2A4C);

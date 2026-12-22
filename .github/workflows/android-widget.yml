@@ -30,7 +30,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
-            adb shell wm size 1080x2400 && adb shell wm density 400
+            adb shell wm size 1080x2400 && adb shell wm density 528
             gradle -p android-widget installDebug installDebugAndroidTest --no-daemon
             adb shell appwidget grantbind --package design.raghavvv.radar --user current || true
             adb logcat -c
