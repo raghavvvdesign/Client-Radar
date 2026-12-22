@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg" android:clipToOutline="true">
+
+    <LinearLayout android:id="@+id/root"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="16dp"
+        android:paddingTop="14dp" android:paddingBottom="16dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format12Hour="h:mm" android:format24Hour="H:mm"
+                android:textColor="#FFFFFF" android:textSize="30sp" android:textStyle="bold" android:includeFontPadding="false" />
+            <TextClock android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:format12Hour="EEE, d MMM" android:format24Hour="EEE, d MMM"
+                android:textColor="#BDBDBD" android:textSize="14sp" android:maxLines="1" />
+            <ImageView android:id="@+id/refresh" android:layout_width="36dp" android:layout_height="36dp"
+                android:background="@drawable/refresh_bg" android:padding="8dp" android:src="@drawable/refresh"
+                android:contentDescription="Refresh" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:layout_marginTop="4dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:orientation="vertical" android:gravity="bottom">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Emails sent today" android:textColor="#BDBDBD" android:textSize="13sp" />
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="bottom">
+                    <TextView android:id="@+id/sent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FF4FA3" android:textSize="46sp"
+                        android:fontFamily="@font/league_gothic" android:includeFontPadding="false" />
+                    <TextView android:id="@+id/cap" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp" android:layout_marginBottom="4dp"
+                        android:text="/100" android:textColor="#BDBDBD" android:textSize="15sp" />
+                </LinearLayout>
+                <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="6dp"
+                    android:layout_marginEnd="8dp" android:max="100" android:progress="0"
+                    android:progressDrawable="@drawable/bar" />
+                <TextView android:id="@+id/line1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:text="Getting stats" android:textColor="#FFFFFF"
+                    android:textSize="14sp" android:textStyle="bold" android:maxLines="1" />
+                <TextView android:id="@+id/line2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" android:text="" android:textColor="#BDBDBD"
+                    android:textSize="14sp" android:maxLines="1" />
+            </LinearLayout>
+            <ImageView android:id="@+id/mascot" android:layout_width="92dp" android:layout_height="match_parent"
+                android:layout_gravity="bottom" android:scaleType="fitEnd" android:adjustViewBounds="true"
+                android:src="@drawable/mascot" android:contentDescription="Radar envelope" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

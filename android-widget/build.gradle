@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.5.2' }
+
+android {
+    namespace 'design.raghavvv.radar'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'design.raghavvv.radar'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    sourceSets { main { manifest.srcFile 'src/main/AndroidManifest.xml' } }
+    signingConfigs {
+        // A fixed, non-secret key in the repo so each new build installs as an update over the last one.
+        release {
+            storeFile file('radar-debug.keystore')
+            storePassword 'android'
+            keyAlias 'radar'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
