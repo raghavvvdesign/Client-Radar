@@ -299,10 +299,13 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     static Bitmap drawWords(Context ctx, String text, String file, float sp, int color) {
-        float d = ctx.getResources().getDisplayMetrics().scaledDensity;
+        return drawWordsAt(ctx, text, file, sp * ctx.getResources().getDisplayMetrics().scaledDensity, color);
+    }
+
+    static Bitmap drawWordsAt(Context ctx, String text, String file, float px, int color) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(font(ctx, file));
-        p.setTextSize(sp * d);
+        p.setTextSize(px);
         p.setColor(color);
         Paint.FontMetrics fm = p.getFontMetrics();
         int w = Math.max(1, (int) Math.ceil(p.measureText(text))), h = Math.max(1, (int) Math.ceil(fm.descent - fm.ascent));
@@ -394,13 +397,15 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     static Bitmap drawChart(Context ctx, Stats st, int widthDp, int chartDp) {
-        float d = ctx.getResources().getDisplayMetrics().density;
+        // The widget scales this picture to fit the room left.
+        float d = ctx.getResources().getDisplayMetrics().density; // no transparency (RGB_565) keeps the picture light
         // The "SENT THIS WEEK" label is part of the picture, so label and bars always scale together.
-        Bitmap lbl = words(ctx, "SENT THIS WEEK", MONO, 12, GREY);
+        Bitmap lbl = drawWordsAt(ctx, "SENT THIS WEEK", MONO, 12 * d, GREY);
         int lh = lbl.getHeight() + (int) (8 * d);
         int w = Math.max(100, (int) (widthDp * d)), h = lh + (int) (chartDp * d);
-        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(b);
+        c.drawColor(0xFF1E1E1E); // the card colour
         c.drawBitmap(lbl, 0, 0, null);
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(0xFFBDBDBD);

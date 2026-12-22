@@ -29,8 +29,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1080x2400
           script: |
-            adb shell wm size 1080x2400 && adb shell wm density 528
+            adb shell wm density 528
             gradle -p android-widget installDebug installDebugAndroidTest --no-daemon
             adb shell appwidget grantbind --package design.raghavvv.radar --user current || true
             adb logcat -c
