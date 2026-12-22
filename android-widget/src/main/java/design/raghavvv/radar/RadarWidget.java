@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -25,7 +26,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -41,7 +44,9 @@ public class RadarWidget extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
-        if (REFRESH.equals(intent.getAction())) reload(ctx);
+        String a = intent.getAction();
+        if (REFRESH.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) reload(ctx);
+        else if (INSTALLED.equals(a)) installed(ctx.getApplicationContext(), intent);
         else super.onReceive(ctx, intent);
     }
 
@@ -131,7 +136,7 @@ public class RadarWidget extends AppWidgetProvider {
                 m.put(new SizeF(150f, 110f), small(ctx, st));
                 m.put(new SizeF(250f, 110f), wide(ctx, st));
                 m.put(new SizeF(150f, 280f), large(ctx, st, 170));
-                m.put(new SizeF(250f, 280f), large(ctx, st, 280));
+                m.put(new SizeF(250f, 280f), large(ctx, st, Math.max(250, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280))));
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else {
                 int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
@@ -142,8 +147,9 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     static final String RELEASES = "https://api.github.com/repos/raghavvvdesign/Client-Radar/releases/latest";
+    static final String INSTALLED = "design.raghavvv.radar.INSTALLED";
 
-    /** Looks for a newer build on GitHub; the widget then shows an Update button. */
+    /** Looks for a newer build on GitHub and installs it quietly in the background. */
     static void checkForUpdate(Context ctx) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(RELEASES).openConnection();
@@ -160,23 +166,58 @@ public class RadarWidget extends AppWidgetProvider {
             if (!tag.startsWith("radar-widget-")) return;
             int latest = Integer.parseInt(tag.substring("radar-widget-".length()));
             long mine = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).getLongVersionCode();
-            SharedPreferences.Editor e = prefs(ctx).edit();
-            if (latest > mine) e.putString("update", "https://github.com/raghavvvdesign/Client-Radar/releases/download/" + tag + "/radar-widget.apk");
-            else e.remove("update");
-            e.apply();
+            SharedPreferences p = prefs(ctx);
+            if (latest <= mine) { p.edit().remove("update").remove("needsTap").apply(); return; }
+            String url = "https://github.com/raghavvvdesign/Client-Radar/releases/download/" + tag + "/radar-widget.apk";
+            p.edit().putString("update", url).apply();
+            if (!p.getBoolean("needsTap", false)) install(ctx, url, false);
         } catch (Exception ignored) { }
     }
 
-    static void taps(Context ctx, RemoteViews v) {
-        if (prefs(ctx).getString("update", null) != null) {
-            v.setViewVisibility(R.id.update, android.view.View.VISIBLE);
-            Intent up = new Intent(ctx, UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            v.setOnClickPendingIntent(R.id.update, PendingIntent.getActivity(ctx, 2, up, PendingIntent.FLAG_IMMUTABLE));
+    /** Downloads the build and hands it to Android's installer as an update of this app. */
+    static void install(Context ctx, String url, boolean fromScreen) throws Exception {
+        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(ctx.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = pi.createSession(params);
+        try (PackageInstaller.Session s = pi.openSession(id)) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("radar.apk", 0, -1)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                s.fsync(out);
+            }
+            Intent done = new Intent(ctx, RadarWidget.class).setAction(INSTALLED).putExtra("fromScreen", fromScreen);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            s.commit(PendingIntent.getBroadcast(ctx, 3, done, flags).getIntentSender());
         }
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
-        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE));
-        Intent refresh = new Intent(ctx, RadarWidget.class).setAction(REFRESH);
-        v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(ctx, 1, refresh, PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    static void installed(Context ctx, Intent intent) {
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (intent.getBooleanExtra("fromScreen", false) && confirm != null) {
+                ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else {
+                // Android wants one yes for this update: the next tap on the widget asks for it.
+                prefs(ctx).edit().putBoolean("needsTap", true).apply();
+                draw(ctx);
+            }
+        }
+    }
+
+    static void taps(Context ctx, RemoteViews v) {
+        SharedPreferences p = prefs(ctx);
+        Intent open = p.getBoolean("needsTap", false) && p.getString("update", null) != null
+                ? new Intent(ctx, UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                : new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
     static String repliesText(int r) { return r + (r == 1 ? " reply" : " replies"); }
@@ -252,7 +293,7 @@ public class RadarWidget extends AppWidgetProvider {
     /** Pink capsule bars for the last 7 days, today brightest, with day names under them. */
     static Bitmap chart(Context ctx, Stats st, int widthDp) {
         float d = ctx.getResources().getDisplayMetrics().density;
-        int w = Math.max(100, (int) (widthDp * d)), h = (int) (86 * d);
+        int w = Math.max(100, (int) (widthDp * d)), h = (int) (72 * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);

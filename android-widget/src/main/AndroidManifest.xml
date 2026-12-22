@@ -6,14 +6,11 @@
         <receiver android:name=".RadarWidget" android:exported="false" android:label="Radar Outreach">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" />
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="design.raghavvv.radar.files"
-            android:exported="false" android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
-        </provider>
     </application>
 </manifest>
