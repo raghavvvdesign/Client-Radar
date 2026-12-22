@@ -55,6 +55,36 @@ export default async function handler(req, res) {
     if (path === 'logout') { logout(res); return send(res, 200, { ok: true }); }
     if (path === 'me') return send(res, 200, { authed: isAuthed(req), passwordSet: !!process.env.APP_PASSWORD });
 
+    // Phone widget: aggregate counts only, no names, emails or message text.
+    if (path === 'widget') {
+      await ensureSchema();
+      const db = sql();
+      const sending = await getSetting('sending');
+      const tz = sending.timezone || 'Asia/Kolkata';
+      const [o] = await db`select
+        count(*) filter (where status = 'sent' and (sent_at at time zone ${tz})::date = (now() at time zone ${tz})::date)::int as sent_today,
+        count(*) filter (where status = 'scheduled' and send_after <= now())::int as due_now,
+        count(*) filter (where status = 'scheduled' and send_after > now())::int as later,
+        count(*) filter (where status = 'scheduled' and step > 0)::int as followups,
+        count(*) filter (where status = 'failed' and created_at > now() - interval '24 hours')::int as failed_24h
+        from outbox`;
+      const [a] = await db`select
+        count(*) filter (where kind = 'replied')::int as replies_today,
+        count(*) filter (where kind = 'bounced')::int as bounced_today
+        from activity where (created_at at time zone ${tz})::date = (now() at time zone ${tz})::date`;
+      const [w] = await db`select count(*) filter (where status = 'new')::int as warm_new from warm`;
+      const days = await db`select to_char(d, 'Dy') as day, (select count(*)::int from outbox
+          where status = 'sent' and (sent_at at time zone ${tz})::date = d::date) as sent
+        from generate_series((now() at time zone ${tz})::date - 6, (now() at time zone ${tz})::date, interval '1 day') d`;
+      const cronState = await getSetting('cronState');
+      return send(res, 200, {
+        sentToday: o.sent_today, cap: sending.dailyCap || 30, sentLast24h: await sentLast24h(),
+        dueNow: o.due_now, later: o.later, followups: o.followups, failed24h: o.failed_24h,
+        repliesToday: a.replies_today, bouncedToday: a.bounced_today, warmNew: w.warm_new,
+        week: days, lastRun: cronState.lastRun || null, autopilot: !!sending.autopilot,
+      });
+    }
+
     if (path === 'cron') {
       if (!isCron(req) && !isAuthed(req)) throw httpError(401, 'Not allowed');
       await ensureSchema();
