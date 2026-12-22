@@ -35,9 +35,13 @@ public class RealHostTest {
         int id = host.allocateAppWidgetId();
         android.app.UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         ui.adoptShellPermissionIdentity("android.permission.BIND_APPWIDGET");
-        boolean bound;
-        try { bound = mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(ctx, RadarWidget.class)); }
-        finally { ui.dropShellPermissionIdentity(); }
+        boolean bound = false;
+        try {
+            for (int i = 0; i < 6 && !bound; i++) {
+                bound = mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(ctx, RadarWidget.class));
+                if (!bound) Thread.sleep(3000); // the emulator's widget service can still be starting
+            }
+        } finally { ui.dropShellPermissionIdentity(); }
         if (!bound)
             throw new AssertionError("could not place the widget (bind not granted)");
         AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
