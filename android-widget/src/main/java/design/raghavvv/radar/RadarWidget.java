@@ -190,12 +190,12 @@ public class RadarWidget extends AppWidgetProvider {
                 // The week chart only comes in when the widget is tall enough to show it whole.
                 // Tall sizes: the week chart is drawn to fill the room left under the numbers, in steps,
                 // so there is no empty band and the chart is never cut. Very tall adds the pipeline rows.
-                for (int h : new int[] { 280, 330, 380, 430, 490 }) {
+                for (int h : new int[] { 330, 370, 420, 470, 530 }) {
                     int c = Math.min(170, h - 322);
                     m.put(new SizeF(150f, h), large(ctx, st, 200, c, false));
                     m.put(new SizeF(250f, h), large(ctx, st, wide, c, false));
                 }
-                for (int h : new int[] { 570, 640 }) {
+                for (int h : new int[] { 600, 660 }) {
                     int c = Math.min(170, h - 537);
                     m.put(new SizeF(150f, h), large(ctx, st, 200, c, true));
                     m.put(new SizeF(250f, h), large(ctx, st, wide, c, true));
@@ -204,7 +204,7 @@ public class RadarWidget extends AppWidgetProvider {
             } else {
                 int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
                 int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, Math.min(170, h - (h >= 570 ? 537 : 322)), h >= 570) : w < 250 ? small(ctx, st) : wide(ctx, st));
+                mgr.updateAppWidget(id, h >= 330 ? large(ctx, st, w, Math.min(170, h - (h >= 600 ? 537 : 322)), h >= 600) : w < 250 ? small(ctx, st) : wide(ctx, st));
             }
         }
     }

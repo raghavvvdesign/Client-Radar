@@ -48,7 +48,7 @@ public class RealHostTest {
         File dir = new File(ctx.getExternalFilesDir(null), "shots");
         dir.mkdirs();
         // Moto G64 cells: about 90 x 120 dp each in a 4 x 5 grid.
-        int[][] sizes = { {170, 130}, {380, 230}, {380, 300}, {380, 360}, {380, 400}, {200, 440}, {380, 470}, {380, 520}, {380, 600}, {380, 660} };
+        int[][] sizes = { {170, 130}, {380, 230}, {380, 300}, {380, 340}, {380, 400}, {200, 450}, {380, 480}, {380, 560}, {380, 620}, {380, 680} };
         ArrayList<SizeF> all = new ArrayList<>();
         for (int[] s : sizes) all.add(new SizeF(s[0], s[1]));
         float dens = ctx.getResources().getDisplayMetrics().density;
