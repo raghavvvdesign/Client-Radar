@@ -7,10 +7,21 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.SizeF;
 import android.net.Uri;
 import android.widget.RemoteViews;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -65,32 +76,139 @@ public class RadarWidget extends AppWidgetProvider {
         return ctx.getSharedPreferences("radar", Context.MODE_PRIVATE);
     }
 
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle opts) {
+        draw(ctx.getApplicationContext());
+    }
+
+    /** The numbers from the last good reply. */
+    static final class Stats {
+        int sent, cap = 100, pending, replies, ig;
+        int[] week = new int[0];
+        String[] days = new String[0];
+        boolean ok;
+    }
+
+    static Stats stats(Context ctx) {
+        Stats st = new Stats();
+        try {
+            String raw = prefs(ctx).getString("json", null);
+            if (raw == null) return st;
+            JSONObject j = new JSONObject(raw);
+            st.sent = j.optInt("sentToday", 0);
+            st.cap = Math.max(1, j.optInt("cap", 100));
+            st.pending = j.optInt("dueNow", 0) + j.optInt("later", 0);
+            st.replies = j.optInt("repliesToday", 0);
+            st.ig = j.optInt("warmNew", 0);
+            JSONArray w = j.optJSONArray("week");
+            if (w != null) {
+                int n = Math.min(7, w.length()), off = w.length() - n;
+                st.week = new int[n];
+                st.days = new String[n];
+                for (int i = 0; i < n; i++) {
+                    JSONObject d = w.getJSONObject(off + i);
+                    st.week[i] = d.optInt("sent", 0);
+                    String day = d.optString("day", "");
+                    st.days[i] = day.length() > 3 ? day.substring(0, 3) : day;
+                }
+            }
+            st.ok = true;
+        } catch (Exception ignored) { }
+        return st;
+    }
+
     static void draw(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class));
-        if (ids.length == 0) return;
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-        SharedPreferences p = prefs(ctx);
-        try {
-            String raw = p.getString("json", null);
-            if (raw != null) {
-                JSONObject j = new JSONObject(raw);
-                int sent = j.optInt("sentToday", 0), cap = Math.max(1, j.optInt("cap", 100));
-                int pending = j.optInt("dueNow", 0) + j.optInt("later", 0);
-                int replies = j.optInt("repliesToday", 0), ig = j.optInt("warmNew", 0);
-                v.setTextViewText(R.id.sent, String.valueOf(sent));
-                v.setTextViewText(R.id.cap, "/" + cap);
-                v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, sent * 100 / cap)), false);
-                v.setTextViewText(R.id.line1, pending + " pending · " + replies + (replies == 1 ? " reply" : " replies"));
-                v.setTextViewText(R.id.line2, ig + " new IG leads");
-                v.setContentDescription(R.id.sent, sent + " of " + cap + " emails sent today");
+        Stats st = stats(ctx);
+        for (int id : ids) {
+            Bundle o = mgr.getAppWidgetOptions(id);
+            if (Build.VERSION.SDK_INT >= 31) {
+                // The launcher picks the layout that fits each size as the person resizes.
+                Map<SizeF, RemoteViews> m = new HashMap<>();
+                m.put(new SizeF(150f, 110f), small(ctx, st));
+                m.put(new SizeF(250f, 110f), wide(ctx, st));
+                m.put(new SizeF(150f, 280f), large(ctx, st, 170));
+                m.put(new SizeF(250f, 280f), large(ctx, st, 280));
+                mgr.updateAppWidget(id, new RemoteViews(m));
+            } else {
+                int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+                int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
+                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w) : w < 250 ? small(ctx, st) : wide(ctx, st));
             }
-        } catch (Exception ignored) { }
+        }
+    }
 
+    static void taps(Context ctx, RemoteViews v) {
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE));
         Intent refresh = new Intent(ctx, RadarWidget.class).setAction(REFRESH);
         v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(ctx, 1, refresh, PendingIntent.FLAG_IMMUTABLE));
-        mgr.updateAppWidget(ids, v);
+    }
+
+    static String repliesText(int r) { return r + (r == 1 ? " reply" : " replies"); }
+
+    static RemoteViews small(Context ctx, Stats st) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_small);
+        if (st.ok) {
+            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
+            v.setTextViewText(R.id.cap, "/" + st.cap);
+            v.setTextViewText(R.id.line1, st.pending + " pending");
+            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
+        }
+        taps(ctx, v);
+        return v;
+    }
+
+    static RemoteViews wide(Context ctx, Stats st) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
+        if (st.ok) {
+            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
+            v.setTextViewText(R.id.cap, "/" + st.cap);
+            v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, st.sent * 100 / st.cap)), false);
+            v.setTextViewText(R.id.line1, st.pending + " pending · " + repliesText(st.replies));
+            v.setTextViewText(R.id.line2, st.ig + " new IG leads");
+            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
+        }
+        taps(ctx, v);
+        return v;
+    }
+
+    static RemoteViews large(Context ctx, Stats st, int widthDp) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_large);
+        v.setTextViewText(R.id.title, widthDp >= 250 ? "Emails sent today (max " + st.cap + ")" : "Sent today");
+        if (st.ok) {
+            v.setTextViewText(R.id.sent, String.valueOf(st.sent));
+            v.setProgressBar(R.id.bar, 100, Math.max(3, Math.min(100, st.sent * 100 / st.cap)), false);
+            v.setTextViewText(R.id.pending, String.valueOf(st.pending));
+            v.setTextViewText(R.id.replies, String.valueOf(st.replies));
+            v.setTextViewText(R.id.ig, String.valueOf(st.ig));
+            v.setContentDescription(R.id.sent, st.sent + " of " + st.cap + " emails sent today");
+            if (st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62));
+        }
+        taps(ctx, v);
+        return v;
+    }
+
+    /** Pink capsule bars for the last 7 days, today brightest, with day names under them. */
+    static Bitmap chart(Context ctx, Stats st, int widthDp) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        int w = Math.max(100, (int) (widthDp * d)), h = (int) (86 * d);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setColor(0xFFBDBDBD);
+        text.setTextSize(11 * d);
+        text.setTextAlign(Paint.Align.CENTER);
+        int n = st.week.length, max = 1;
+        for (int x : st.week) max = Math.max(max, x);
+        float slot = (float) w / n, bw = Math.min(slot * 0.6f, 28 * d), base = h - 18 * d, top = 4 * d;
+        for (int i = 0; i < n; i++) {
+            float cx = slot * i + slot / 2, bh = Math.max(4 * d, (base - top) * st.week[i] / max);
+            bar.setColor(i == n - 1 ? 0xFFFF4FA3 : 0xFF6E2A4C);
+            if (st.week[i] > 0 || i == n - 1) c.drawRoundRect(new RectF(cx - bw / 2, base - bh, cx + bw / 2, base), bw / 2, bw / 2, bar);
+            c.drawText(st.days[i], cx, h - 3 * d, text);
+        }
+        return b;
     }
 }
