@@ -68,7 +68,7 @@ public class RadarWidget extends AppWidgetProvider {
     /** Fetches fresh numbers, installs any newer build, and redraws. Runs off the main thread. */
     static void sync(Context app) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget?v=" + version(app)).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget?v=" + version(app) + "&size=" + sizes(app)).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             if (c.getResponseCode() == 200) {
@@ -155,6 +155,21 @@ public class RadarWidget extends AppWidgetProvider {
         }
     }
 
+    /** The sizes the launcher says the widget has (dp), so the layouts can be tuned to this phone. */
+    static String sizes(Context ctx) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class))) {
+                Bundle o = mgr.getAppWidgetOptions(id);
+                sb.append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).append('-').append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH))
+                  .append('x').append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)).append('-').append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+                  .append("_d").append(ctx.getResources().getDisplayMetrics().density).append("_f").append(ctx.getResources().getConfiguration().fontScale).append(',');
+            }
+        } catch (Exception ignored) { }
+        return sb.toString();
+    }
+
     static int version(Context ctx) {
         try { return (int) ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; }
     }
@@ -229,7 +244,7 @@ public class RadarWidget extends AppWidgetProvider {
             if (latest <= mine) { p.edit().remove("update").remove("needsTap").apply(); return; }
             String url = "https://github.com/raghavvvdesign/Client-Radar/releases/download/radar-widget-" + latest + "/radar-widget.apk";
             p.edit().putString("update", url).apply();
-            if (!p.getBoolean("needsTap", false)) install(ctx, url, false);
+            install(ctx, url, false);
         } catch (Exception e) { report(ctx, "checkForUpdate", e); }
     }
 
@@ -277,11 +292,8 @@ public class RadarWidget extends AppWidgetProvider {
         SharedPreferences p = prefs(ctx);
         android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean free = pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
-        Intent open = p.getBoolean("needsTap", false) && p.getString("update", null) != null
-                ? new Intent(ctx, UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                : !free && !p.getBoolean("askedBattery", false)
-                ? new Intent(ctx, BatteryActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                : new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
+        // A tap always opens Client Radar. Updates install on their own.
+        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
