@@ -57,6 +57,10 @@ export default async function handler(req, res) {
 
     // Phone widget: aggregate counts only, no names, emails or message text.
     if (path === 'widget') {
+      // The phone app sends its build number, and the error text if drawing failed.
+      const q = new URL(req.url, 'http://x').searchParams;
+      if (q.get('err')) console.error('[widget] build', q.get('v'), 'sdk', q.get('sdk'), q.get('err'));
+      else if (q.get('v')) console.log('[widget] sync from build', q.get('v'));
       await ensureSchema();
       const db = sql();
       const sending = await getSetting('sending');

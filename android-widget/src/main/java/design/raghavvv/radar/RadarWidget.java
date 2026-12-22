@@ -68,7 +68,7 @@ public class RadarWidget extends AppWidgetProvider {
     /** Fetches fresh numbers, installs any newer build, and redraws. Runs off the main thread. */
     static void sync(Context app) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget").openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget?v=" + version(app)).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             if (c.getResponseCode() == 200) {
@@ -144,13 +144,41 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     static void draw(Context ctx) {
-        try { drawAll(ctx); } catch (Exception e) { android.util.Log.e("Radar", "draw failed", e); }
+        try { drawAll(ctx); } catch (Throwable e) {
+            report(ctx, "draw", e);
+            // Never leave the empty template: fall back to one plain layout.
+            try {
+                AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+                Stats st = stats(ctx);
+                for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class))) mgr.updateAppWidget(id, wide(ctx, st));
+            } catch (Throwable e2) { report(ctx, "fallback", e2); }
+        }
+    }
+
+    static int version(Context ctx) {
+        try { return (int) ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; }
+    }
+
+    /** Sends the error text (no personal data) to Client Radar's log, so a fault on the phone can be seen and fixed. */
+    static void report(Context ctx, String where, Throwable e) {
+        android.util.Log.e("Radar", where, e);
+        final String msg = where + ": " + android.util.Log.getStackTraceString(e);
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                String q = java.net.URLEncoder.encode(msg.length() > 1500 ? msg.substring(0, 1500) : msg, "UTF-8");
+                HttpURLConnection c = (HttpURLConnection) new URL(APP + "/api/widget?v=" + version(app) + "&sdk=" + Build.VERSION.SDK_INT + "&err=" + q).openConnection();
+                c.setConnectTimeout(8000);
+                c.getResponseCode();
+            } catch (Exception ignored) { }
+        }).start();
     }
 
     static void drawAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class));
         Stats st = stats(ctx);
+        synchronized (CACHE) { CACHE.clear(); }
         for (int id : ids) {
             Bundle o = mgr.getAppWidgetOptions(id);
             if (Build.VERSION.SDK_INT >= 31) {
@@ -239,8 +267,12 @@ public class RadarWidget extends AppWidgetProvider {
 
     static void taps(Context ctx, RemoteViews v) {
         SharedPreferences p = prefs(ctx);
+        android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        boolean free = pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
         Intent open = p.getBoolean("needsTap", false) && p.getString("update", null) != null
                 ? new Intent(ctx, UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                : !free && !p.getBoolean("askedBattery", false)
+                ? new Intent(ctx, BatteryActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 : new Intent(Intent.ACTION_VIEW, Uri.parse(APP));
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
@@ -252,7 +284,20 @@ public class RadarWidget extends AppWidgetProvider {
         try { return Typeface.createFromAsset(ctx.getAssets(), file); } catch (Exception e) { return Typeface.DEFAULT; }
     }
 
+    static final Map<String, Bitmap> CACHE = new HashMap<>();
+
     static Bitmap words(Context ctx, String text, String file, float sp, int color) {
+        String key = text + "|" + file + "|" + sp + "|" + color;
+        synchronized (CACHE) {
+            Bitmap hit = CACHE.get(key);
+            if (hit != null) return hit;
+        }
+        Bitmap b = drawWords(ctx, text, file, sp, color);
+        synchronized (CACHE) { CACHE.put(key, b); }
+        return b;
+    }
+
+    static Bitmap drawWords(Context ctx, String text, String file, float sp, int color) {
         float d = ctx.getResources().getDisplayMetrics().scaledDensity;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(font(ctx, file));
@@ -339,6 +384,17 @@ public class RadarWidget extends AppWidgetProvider {
 
     /** Pink capsule bars for the last 7 days, today brightest, with day names under them. */
     static Bitmap chart(Context ctx, Stats st, int widthDp) {
+        String key = "chart|" + widthDp;
+        synchronized (CACHE) {
+            Bitmap hit = CACHE.get(key);
+            if (hit != null) return hit;
+        }
+        Bitmap b = drawChart(ctx, st, widthDp);
+        synchronized (CACHE) { CACHE.put(key, b); }
+        return b;
+    }
+
+    static Bitmap drawChart(Context ctx, Stats st, int widthDp) {
         float d = ctx.getResources().getDisplayMetrics().density;
         int w = Math.max(100, (int) (widthDp * d)), h = (int) (72 * d);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
