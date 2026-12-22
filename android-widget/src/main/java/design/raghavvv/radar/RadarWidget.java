@@ -39,8 +39,8 @@ public class RadarWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        SyncJob.schedule(ctx);
         reload(ctx);
+        SyncJob.schedule(ctx);
     }
 
     @Override
@@ -51,7 +51,7 @@ public class RadarWidget extends AppWidgetProvider {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         String a = intent.getAction();
-        if (REFRESH.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { SyncJob.schedule(ctx); reload(ctx); }
+        if (REFRESH.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { reload(ctx); SyncJob.schedule(ctx); }
         else if (INSTALLED.equals(a)) installed(ctx.getApplicationContext(), intent);
         else super.onReceive(ctx, intent);
     }
@@ -144,6 +144,10 @@ public class RadarWidget extends AppWidgetProvider {
     }
 
     static void draw(Context ctx) {
+        try { drawAll(ctx); } catch (Exception e) { android.util.Log.e("Radar", "draw failed", e); }
+    }
+
+    static void drawAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, RadarWidget.class));
         Stats st = stats(ctx);

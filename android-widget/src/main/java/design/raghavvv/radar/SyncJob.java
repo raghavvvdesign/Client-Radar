@@ -12,6 +12,10 @@ public class SyncJob extends JobService {
     static final int ID = 7101;
 
     static void schedule(Context ctx) {
+        try { doSchedule(ctx); } catch (Exception ignored) { /* never let scheduling break the widget */ }
+    }
+
+    private static void doSchedule(Context ctx) {
         JobScheduler js = ctx.getSystemService(JobScheduler.class);
         if (js == null || js.getPendingJob(ID) != null) return;
         js.schedule(new JobInfo.Builder(ID, new ComponentName(ctx, SyncJob.class))
