@@ -32,7 +32,7 @@ jobs:
           script: |
             adb shell wm size 1080x2400 && adb shell wm density 400
             gradle -p android-widget installDebug installDebugAndroidTest --no-daemon
-            adb shell appwidget grantbind --package design.raghavvv.radar --user 0
+            adb shell appwidget grantbind --package design.raghavvv.radar --user current || true
             adb logcat -c
             adb shell am instrument -w design.raghavvv.radar.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
             adb logcat -d | grep -iE "radar|AndroidRuntime|RemoteViews|AppWidget" | tail -80 > shots-log.txt || true

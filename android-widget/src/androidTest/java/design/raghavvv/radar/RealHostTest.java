@@ -33,7 +33,12 @@ public class RealHostTest {
         AppWidgetHost host = new AppWidgetHost(ctx, 7341);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(host::startListening);
         int id = host.allocateAppWidgetId();
-        if (!mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(ctx, RadarWidget.class)))
+        android.app.UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ui.adoptShellPermissionIdentity("android.permission.BIND_APPWIDGET");
+        boolean bound;
+        try { bound = mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(ctx, RadarWidget.class)); }
+        finally { ui.dropShellPermissionIdentity(); }
+        if (!bound)
             throw new AssertionError("could not place the widget (bind not granted)");
         AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
         File dir = new File(ctx.getExternalFilesDir(null), "shots");
