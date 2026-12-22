@@ -52,14 +52,35 @@
                 <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
                     android:scaleType="fitEnd" android:src="@drawable/mascot_body"
                     android:contentDescription="Radar envelope" />
-                <!-- Two identical pairs of eyes: every 15 s the flipper swaps them, and the incoming pair plays a blink. -->
+                <!-- The eyes: 12 open frames and 1 wink, 400 ms each, so it winks once about every 5 seconds. -->
                 <ViewFlipper android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:autoStart="true" android:flipInterval="15000"
-                    android:inAnimation="@anim/blink">
+                    android:autoStart="true" android:flipInterval="400">
                     <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
                         android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
                     <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
                         android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes" />
+                    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                        android:scaleType="fitEnd" android:src="@drawable/mascot_eyes_wink" />
                 </ViewFlipper>
             </FrameLayout>
         </LinearLayout>
