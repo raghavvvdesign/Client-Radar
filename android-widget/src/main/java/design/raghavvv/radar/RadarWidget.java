@@ -159,29 +159,25 @@ public class RadarWidget extends AppWidgetProvider {
         }
     }
 
-    static final String RELEASES = "https://api.github.com/repos/raghavvvdesign/Client-Radar/releases/latest";
+    static final String LATEST = "https://github.com/raghavvvdesign/Client-Radar/releases/latest/download/";
     static final String INSTALLED = "design.raghavvv.radar.INSTALLED";
 
     /** Looks for a newer build on GitHub and installs it quietly in the background. */
     static void checkForUpdate(Context ctx) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(RELEASES).openConnection();
+            // A plain file on GitHub's download servers: no API rate limit, which phone networks often hit.
+            HttpURLConnection c = (HttpURLConnection) new URL(LATEST + "version.txt").openConnection();
+            c.setInstanceFollowRedirects(true);
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
-            c.setRequestProperty("Accept", "application/vnd.github+json");
             if (c.getResponseCode() != 200) return;
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-            }
-            String tag = new JSONObject(sb.toString()).optString("tag_name", "");
-            if (!tag.startsWith("radar-widget-")) return;
-            int latest = Integer.parseInt(tag.substring("radar-widget-".length()));
+            String body;
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) { body = r.readLine(); }
+            int latest = Integer.parseInt(body.trim());
             long mine = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).getLongVersionCode();
             SharedPreferences p = prefs(ctx);
             if (latest <= mine) { p.edit().remove("update").remove("needsTap").apply(); return; }
-            String url = "https://github.com/raghavvvdesign/Client-Radar/releases/download/" + tag + "/radar-widget.apk";
+            String url = "https://github.com/raghavvvdesign/Client-Radar/releases/download/radar-widget-" + latest + "/radar-widget.apk";
             p.edit().putString("update", url).apply();
             if (!p.getBoolean("needsTap", false)) install(ctx, url, false);
         } catch (Exception ignored) { }

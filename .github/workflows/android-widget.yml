@@ -20,11 +20,15 @@ jobs:
         with: { gradle-version: "8.9" }
       - name: Build
         run: gradle -p android-widget assembleRelease --no-daemon
-      - run: cp android-widget/build/outputs/apk/release/*.apk radar-widget.apk
+      - run: |
+          cp android-widget/build/outputs/apk/release/*.apk radar-widget.apk
+          echo "${{ github.run_number }}" > version.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: radar-widget-${{ github.run_number }}
           name: Radar widget ${{ github.run_number }}
           body: Install radar-widget.apk on your phone, then add the "Radar Outreach" widget from the widgets list.
-          files: radar-widget.apk
+          files: |
+            radar-widget.apk
+            version.txt
           make_latest: true
