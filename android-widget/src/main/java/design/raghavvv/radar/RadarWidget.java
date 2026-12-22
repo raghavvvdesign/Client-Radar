@@ -99,7 +99,9 @@ public class RadarWidget extends AppWidgetProvider {
 
     /** The numbers from the last good reply. */
     static final class Stats {
-        int sent, cap = 100, pending, replies, ig;
+        int sent, cap = 100, pending, replies, ig, due, later, followups, bounced, leadsToday, repliesWeek;
+        boolean autopilot;
+        String lastRun;
         int[] week = new int[0];
         String[] days = new String[0];
         boolean ok;
@@ -116,6 +118,14 @@ public class RadarWidget extends AppWidgetProvider {
             st.pending = j.optInt("dueNow", 0) + j.optInt("later", 0);
             st.replies = j.optInt("repliesToday", 0);
             st.ig = j.optInt("warmNew", 0);
+            st.due = j.optInt("dueNow", 0);
+            st.later = j.optInt("later", 0);
+            st.followups = j.optInt("followups", 0);
+            st.bounced = j.optInt("bouncedToday", 0);
+            st.leadsToday = j.optInt("leadsToday", 0);
+            st.repliesWeek = j.optInt("repliesWeek", 0);
+            st.autopilot = j.optBoolean("autopilot", false);
+            st.lastRun = j.isNull("lastRun") ? null : j.optString("lastRun", null);
             JSONArray w = j.optJSONArray("week");
             if (w != null) {
                 int n = Math.min(7, w.length()), off = w.length() - n;
@@ -146,15 +156,17 @@ public class RadarWidget extends AppWidgetProvider {
                 m.put(new SizeF(250f, 110f), wide(ctx, st));
                 int wide = Math.max(250, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280));
                 // The week chart only comes in when the widget is tall enough to show it whole.
-                m.put(new SizeF(150f, 280f), large(ctx, st, 170, false));
-                m.put(new SizeF(250f, 280f), large(ctx, st, wide, false));
-                m.put(new SizeF(150f, 430f), large(ctx, st, 170, true));
-                m.put(new SizeF(250f, 430f), large(ctx, st, wide, true));
+                m.put(new SizeF(150f, 280f), large(ctx, st, 200, false, false));
+                m.put(new SizeF(250f, 280f), large(ctx, st, wide, false, false));
+                m.put(new SizeF(150f, 430f), large(ctx, st, 200, true, false));
+                m.put(new SizeF(250f, 430f), large(ctx, st, wide, true, false));
+                m.put(new SizeF(150f, 640f), large(ctx, st, 200, true, true));
+                m.put(new SizeF(250f, 640f), large(ctx, st, wide, true, true));
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else {
                 int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
                 int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, h >= 430) : w < 250 ? small(ctx, st) : wide(ctx, st));
+                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, h >= 430, h >= 640) : w < 250 ? small(ctx, st) : wide(ctx, st));
             }
         }
     }
@@ -283,7 +295,7 @@ public class RadarWidget extends AppWidgetProvider {
         return v;
     }
 
-    static RemoteViews large(Context ctx, Stats st, int widthDp, boolean week) {
+    static RemoteViews large(Context ctx, Stats st, int widthDp, boolean week, boolean extra) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_large);
         v.setImageViewBitmap(R.id.title, words(ctx, widthDp >= 250 ? "EMAILS SENT TODAY · MAX " + st.cap : "SENT TODAY", MONO, 12, GREY));
         if (week) v.setImageViewBitmap(R.id.weekLbl, words(ctx, "SENT THIS WEEK", MONO, 12, GREY));
@@ -294,10 +306,31 @@ public class RadarWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.pending, String.valueOf(st.pending));
             v.setTextViewText(R.id.replies, String.valueOf(st.replies));
             v.setTextViewText(R.id.ig, String.valueOf(st.ig));
+            if (extra) {
+                v.setViewVisibility(R.id.more, android.view.View.VISIBLE);
+                v.setImageViewBitmap(R.id.moreLbl, words(ctx, "PIPELINE", MONO, 12, GREY));
+                v.setTextViewText(R.id.due, String.valueOf(st.due));
+                v.setTextViewText(R.id.later, String.valueOf(st.later));
+                v.setTextViewText(R.id.followups, String.valueOf(st.followups));
+                v.setTextViewText(R.id.bounced, String.valueOf(st.bounced));
+                v.setTextViewText(R.id.leadsToday, String.valueOf(st.leadsToday));
+                v.setTextViewText(R.id.repliesWeek, String.valueOf(st.repliesWeek));
+                v.setViewVisibility(R.id.foot, android.view.View.VISIBLE);
+                v.setTextViewText(R.id.foot, "Autopilot " + (st.autopilot ? "on" : "off") + (st.lastRun != null ? " · last run " + clock(ctx, st.lastRun) : ""));
+            }
             if (week && st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62));
         }
         taps(ctx, v);
         return v;
+    }
+
+    static String clock(Context ctx, String iso) {
+        try {
+            java.time.Instant t = java.time.Instant.parse(iso);
+            java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern(
+                    android.text.format.DateFormat.is24HourFormat(ctx) ? "H:mm" : "h:mm a").withZone(java.time.ZoneId.systemDefault());
+            return f.format(t);
+        } catch (Exception e) { return ""; }
     }
 
     /** Pink capsule bars for the last 7 days, today brightest, with day names under them. */
@@ -318,7 +351,9 @@ public class RadarWidget extends AppWidgetProvider {
             float cx = slot * i + slot / 2, bh = Math.max(4 * d, (base - top) * st.week[i] / max);
             bar.setColor(i == n - 1 ? 0xFFFF4FA3 : 0xFF6E2A4C);
             if (st.week[i] > 0 || i == n - 1) c.drawRoundRect(new RectF(cx - bw / 2, base - bh, cx + bw / 2, base), bw / 2, bw / 2, bar);
-            c.drawText(st.days[i], cx, h - 3 * d, text);
+            String label = st.days[i];
+            if (text.measureText(label) > slot * 0.9f) label = label.substring(0, Math.min(1, label.length()));
+            c.drawText(label, cx, h - 3 * d, text);
         }
         return b;
     }

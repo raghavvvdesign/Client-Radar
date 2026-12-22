@@ -54,11 +54,62 @@
                     <TextView android:id="@+id/ig" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
                 </LinearLayout>
+            <!-- Extra detail, only when the widget is very tall. -->
+            <LinearLayout android:id="@+id/more" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="10dp" android:visibility="gone">
+                <ImageView android:id="@+id/moreLbl" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:adjustViewBounds="true" android:contentDescription="Pipeline" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="Due now" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/due" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="Scheduled later" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/later" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="Follow-ups queued" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/followups" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="Bounced today" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/bounced" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="New leads today" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/leadsToday" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:text="Replies this week" android:textColor="#BDBDBD" android:textSize="15sp" android:maxLines="1" />
+                    <TextView android:id="@+id/repliesWeek" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="–" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
             <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
             <ImageView android:id="@+id/weekLbl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp"
                         android:adjustViewBounds="true" android:contentDescription="Sent this week" />
             <ImageView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="72dp"
                 android:layout_marginTop="6dp" android:scaleType="fitCenter" android:contentDescription="Emails sent each day this week" />
         </LinearLayout>
+        <TextView android:id="@+id/foot" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:gravity="center" android:textColor="#8A8A8A" android:textSize="12sp"
+            android:maxLines="1" android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>
