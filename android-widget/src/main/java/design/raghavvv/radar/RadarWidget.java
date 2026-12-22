@@ -188,18 +188,23 @@ public class RadarWidget extends AppWidgetProvider {
                 m.put(new SizeF(250f, 110f), wide(ctx, st));
                 int wide = Math.max(250, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 280));
                 // The week chart only comes in when the widget is tall enough to show it whole.
-                // Tall sizes: the week chart takes whatever room is left (scaled whole, never cut).
-                m.put(new SizeF(150f, 280f), large(ctx, st, 200, 64, false));
-                m.put(new SizeF(250f, 280f), large(ctx, st, wide, 64, false));
-                m.put(new SizeF(150f, 400f), large(ctx, st, 200, 150, false));
-                m.put(new SizeF(250f, 400f), large(ctx, st, wide, 150, false));
-                m.put(new SizeF(150f, 560f), large(ctx, st, 200, 110, true));
-                m.put(new SizeF(250f, 560f), large(ctx, st, wide, 110, true));
+                // Tall sizes: the week chart is drawn to fill the room left under the numbers, in steps,
+                // so there is no empty band and the chart is never cut. Very tall adds the pipeline rows.
+                for (int h : new int[] { 280, 330, 380, 430, 490 }) {
+                    int c = Math.min(170, h - 322);
+                    m.put(new SizeF(150f, h), large(ctx, st, 200, c, false));
+                    m.put(new SizeF(250f, h), large(ctx, st, wide, c, false));
+                }
+                for (int h : new int[] { 570, 640 }) {
+                    int c = Math.min(170, h - 537);
+                    m.put(new SizeF(150f, h), large(ctx, st, 200, c, true));
+                    m.put(new SizeF(250f, h), large(ctx, st, wide, c, true));
+                }
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else {
                 int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
                 int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, h >= 400 ? 150 : 64, h >= 560) : w < 250 ? small(ctx, st) : wide(ctx, st));
+                mgr.updateAppWidget(id, h >= 280 ? large(ctx, st, w, Math.min(170, h - (h >= 570 ? 537 : 322)), h >= 570) : w < 250 ? small(ctx, st) : wide(ctx, st));
             }
         }
     }
@@ -369,7 +374,8 @@ public class RadarWidget extends AppWidgetProvider {
                 v.setViewVisibility(R.id.foot, android.view.View.VISIBLE);
                 v.setTextViewText(R.id.foot, "Autopilot " + (st.autopilot ? "on" : "off") + (st.lastRun != null ? " · last run " + clock(ctx, st.lastRun) : ""));
             }
-            if (st.week.length > 0) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62, chartDp));
+            if (st.week.length > 0 && chartDp >= 48) v.setImageViewBitmap(R.id.chart, chart(ctx, st, widthDp - 62, chartDp));
+            else v.setViewVisibility(R.id.chart, android.view.View.GONE);
         }
         taps(ctx, v);
         return v;
@@ -398,7 +404,7 @@ public class RadarWidget extends AppWidgetProvider {
 
     static Bitmap drawChart(Context ctx, Stats st, int widthDp, int chartDp) {
         // The widget scales this picture to fit the room left.
-        float d = ctx.getResources().getDisplayMetrics().density; // no transparency (RGB_565) keeps the picture light
+        float d = Math.min(2.6f, ctx.getResources().getDisplayMetrics().density); // capped, and no transparency (RGB_565) keeps the picture light
         // The "SENT THIS WEEK" label is part of the picture, so label and bars always scale together.
         Bitmap lbl = drawWordsAt(ctx, "SENT THIS WEEK", MONO, 12 * d, GREY);
         int lh = lbl.getHeight() + (int) (8 * d);
