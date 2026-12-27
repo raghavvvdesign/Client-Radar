@@ -48,8 +48,21 @@ export default async function handler(req, res) {
     if (path === 'health') return send(res, 200, { ok: true });
     if (path === 'osm/categories') return send(res, 200, Object.entries(OSM_CATEGORIES).map(([id, c]) => ({ id, label: c.label })));
     if (path === 'login' && method === 'POST') {
+      // Rate limit: at most 8 wrong passwords per IP address in 15 minutes, so bots can't guess it.
+      await ensureSchema();
+      const db = sql();
+      await db`create table if not exists login_fails (ip text not null, at timestamptz not null default now())`;
+      const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '?').split(',')[0].trim();
+      const [{ n }] = await db`select count(*)::int as n from login_fails where ip = ${ip} and at > now() - interval '15 minutes'`;
+      if (n >= 8) throw httpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
       const b = await readBody(req);
-      login(req, res, b.password);
+      try { login(req, res, b.password); } catch (e) {
+        if (e.status === 401) {
+          await db`insert into login_fails (ip) values (${ip})`;
+          await db`delete from login_fails where at < now() - interval '1 day'`;
+        }
+        throw e;
+      }
       return send(res, 200, { ok: true });
     }
     if (path === 'logout') { logout(res); return send(res, 200, { ok: true }); }
@@ -488,7 +501,9 @@ export default async function handler(req, res) {
   } catch (e) {
     const status = e.status && e.status >= 400 && e.status < 600 ? e.status : 500;
     if (status >= 500) console.error(e);
-    return send(res, status, { error: e.message || 'Something broke' });
+    // Unexpected errors can name tables or files: show them only to the logged-in owner.
+    const msg = e.status || isAuthed(req) ? e.message : 'Something went wrong. Please try again.';
+    return send(res, status, { error: msg || 'Something broke' });
   }
 }
 
