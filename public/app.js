@@ -1,5 +1,5 @@
 // Client Radar · front end. Plain JS, no build step.
-const STUDIO = 'https://raghavvvdesign.github.io/Client-Questionnaire/studio.html'; // home of all the studio tools
+const STUDIO = 'https://raghavvv-studio.vercel.app/studio'; // home of all the studio tools
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
