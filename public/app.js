@@ -1,4 +1,5 @@
 // Client Radar · front end. Plain JS, no build step.
+const STUDIO = 'https://raghavvvdesign.github.io/Client-Questionnaire/studio.html'; // home of all the studio tools
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -87,6 +88,7 @@ function shell(inner, cover = '') {
   ];
   app.innerHTML = `
     <header class="top"><div class="top-in">
+      <a class="iconbtn studio" href="${STUDIO}" title="Back to studio tools" aria-label="Back to studio tools">←<span> Studio</span></a>
       <a class="logo" href="#today"><i></i>Client Radar</a>
       <nav class="nav">${tabs.map(([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="dot">${n}</span>` : ''}</a>`).join('')}</nav>
       <div class="top-right">
@@ -113,7 +115,7 @@ async function renderLogin() {
   app.innerHTML = `
   <div class="login">
     <div class="cover"><div class="cover-in">
-      <div class="label">raghavvv.design · private tool</div>
+      <div class="label"><a href="${STUDIO}">← Studio tools</a></div>
       <h1 class="mega">Client <em>Radar</em></h1>
       <p class="lead-line">Finds clients, writes the pitch in your voice, and keeps following up while you sleep.</p>
     </div></div>
